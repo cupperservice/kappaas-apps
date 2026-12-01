@@ -18,8 +18,8 @@
 ## 1. Mac の /etc/hosts
 
 ```
-192.168.3.120 argocd.local kakeibon.local grafana.local
-192.168.3.121 argocd-dev.local kakeibon-dev.local grafana-dev.local
+192.168.3.120 argocd.local kakeibon.local grafana.local weather-forecast.local
+192.168.3.121 argocd-dev.local kakeibon-dev.local grafana-dev.local weather-forecast-dev.local
 ```
 
 ## 2. Argo CD を helm で入れる
@@ -55,7 +55,7 @@ root-app が `applications/overlays/dev` を同期し、次のものが入る。
 | cert-manager | cert-manager と、クラスタの CA（Certificate `k8s-ca`、ClusterIssuer `k8s-ca`） |
 | external-secrets | ESO（コントローラーに AWS 認証のサイドカー） |
 | argocd-repositories | リポジトリの認証情報（ExternalSecret） |
-| argocd-applications | `app-kakeibon`（`services/kakeibon/overlays/<env>`） |
+| argocd-applications | `app-kakeibon`（`services/kakeibon/overlays/<env>`）、`app-weather-forecast`（`services/weather-forecast/overlays/<env>`） |
 | argocd | Argo CD 自身（**手動 Sync**。下の 6） |
 | metrics-server・csi-driver-smb | |
 | openebs-localpv | StorageClass `openebs-hostpath`（ノードのローカルディスク `/var/openebs/local` に PV を作る。PV はそのノードに固定。Prometheus・Grafana 用） |

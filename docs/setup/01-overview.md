@@ -28,6 +28,7 @@
 | 同期するブランチ | `release` | `dev` |
 | Grafana | https://grafana.local | https://grafana-dev.local |
 | kakeibon | http://kakeibon.local、外部公開 https://kakeibon.kappa-as.com（Cloudflare Tunnel） | https://kakeibon-dev.local（LAN 内のみ） |
+| weather-forecast | http://weather-forecast.local（LAN 内のみ） | https://weather-forecast-dev.local（LAN 内のみ） |
 | AWS | IAM Roles Anywhere（本番の CA） | IAM Roles Anywhere（開発の CA） |
 
 - 2 つのクラスタは完全に別（etcd・CA・Argo CD・AWS のトラストアンカーすべて別）。開発で壊しても本番に影響しない

@@ -5,7 +5,7 @@
 ## 開発クラスタの決まり
 
 - **ノード 1 台なので replicas は 1・PDB は作らない**（2 つにしても冗長化にならない。replicas 1 で PDB の minAvailable 1 を残すと drain が止まる）
-  - Argo CD で入れるもの: `charts/<chart>/dev/values.yaml`（cert-manager・external-secrets）と `services/kakeibon/overlays/dev/patches/*/deployment-patch.yaml` で 1 にしている。chart を追加したら dev の values でも 1 にする
+  - Argo CD で入れるもの: `charts/<chart>/dev/values.yaml`（cert-manager・external-secrets）と `services/kakeibon/overlays/dev/patches/*/deployment-patch.yaml`・`services/weather-forecast/overlays/dev/patches/deployment-patch.yaml` で 1 にしている。chart を追加したら dev の values でも 1 にする
   - coredns は kubeadm が作るので、下の 4 で手で 1 にする（kubeadm でアップグレードした後も確認する）
 - kube-vip は使わない（API は altair の IP に直接つなぐ）
 - 外部公開（Cloudflare Tunnel）は入れない

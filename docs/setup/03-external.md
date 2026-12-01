@@ -109,7 +109,7 @@ external-secrets（ESO）がクラスタに取り込む。値は画面に出さ�
 | 名前 | 中身 | 使う場所 |
 |---|---|---|
 | `kappaas-apps/repositories/kappaas-apps/github-personal-access-token` | PAT の文字列 | `argocd-config/repositories/base/kappaas-apps.yaml`（両環境） |
-| `kappaas-apps/ghcr/github-personal-access-token` | Docker の認証 JSON（`{"auths":{"ghcr.io":{"auth":"<base64(ユーザー名:PAT)>"}}}`） | `services/kakeibon/base/external-secrets.yaml`（両環境） |
+| `kappaas-apps/ghcr/github-personal-access-token` | Docker の認証 JSON（`{"auths":{"ghcr.io":{"auth":"<base64(ユーザー名:PAT)>"}}}`） | `services/kakeibon/base/external-secrets.yaml`・`services/weather-forecast/base/external-secrets.yaml`（両環境） |
 | `kappaas-apps/cloudflare/credentials` | トンネルの credentials JSON | `charts/cloudflare-tunnel`（本番のみ） |
 | `kakeibon/jwt-secret` | JWT の署名鍵（文字列） | `services/kakeibon/overlays/prod`（本番） |
 | `kakeibon-dev/jwt-secret` | JWT の署名鍵（文字列） | `services/kakeibon/overlays/dev`（開発） |

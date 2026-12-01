@@ -1,0 +1,10 @@
+# 本番クラスタ用。argocd-config/applications/overlays/prod の app-weather-forecast が release ブランチから同期する
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+# patches/<base のパス>-patch.yaml
+patches:
+  - path: patches/httpproxy-patch.yaml

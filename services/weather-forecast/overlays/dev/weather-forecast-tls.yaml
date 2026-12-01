@@ -1,0 +1,24 @@
+# 開発の weather-forecast（https://weather-forecast-dev.local）のサーバー証明書。Contour が TLS を終端する（patches/httpproxy-patch.yaml）
+# クラスタの CA（k8s-ca）で発行するので、Mac で開発の k8s-ca を信頼していれば警告は出ない（docs/setup/06-gitops.md の 7）
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: weather-forecast-tls
+  namespace: app-weather-forecast
+spec:
+  commonName: weather-forecast-dev.local
+  dnsNames:
+    - weather-forecast-dev.local
+  secretName: weather-forecast-tls
+  duration: 2160h
+  renewBefore: 360h
+  privateKey:
+    algorithm: RSA
+    size: 2048
+  usages:
+    - server auth
+    - digital signature
+    - key encipherment
+  issuerRef:
+    name: k8s-ca
+    kind: ClusterIssuer
