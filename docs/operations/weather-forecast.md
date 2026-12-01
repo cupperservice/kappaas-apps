@@ -25,7 +25,7 @@ services/weather-forecast/
 | 項目 | 本番 | 開発 |
 |---|---|---|
 | LAN 内のホスト名 | `http://weather-forecast.local`（192.168.3.120） | `https://weather-forecast-dev.local`（192.168.3.121。HTTP は HTTPS にリダイレクト。証明書は k8s-ca で発行した `overlays/dev/weather-forecast-tls.yaml`） |
-| 外部公開 | Cloudflare Tunnel（https://weather-forecast.kappa-as.com。`charts/cloudflare-tunnel/prod/values.yaml` の `ingress`） | なし |
+| 外部公開 | Cloudflare Tunnel（https://weather-forecast.kappa-as.com。転送先はダッシュボードで設定。[setup/03-external.md](../setup/03-external.md)「Cloudflare Tunnel」） | なし |
 | replicas | 2 | 1 |
 | 同期するもの | `release` の `overlays/prod` | `dev` の `overlays/dev` |
 
