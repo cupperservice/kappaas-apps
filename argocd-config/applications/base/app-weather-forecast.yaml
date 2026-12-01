@@ -1,0 +1,24 @@
+# 業務アプリ weather-forecast（マニフェストは services/weather-forecast）
+# path・targetRevision は overlays/<env>/patches/app-weather-forecast-patch.yaml で環境ごとに決める
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: app-weather-forecast
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: app-weather-forecast
+  project: default
+  source:
+    repoURL: https://github.com/cupperservice/kappaas-apps.git
+    path: services/weather-forecast/overlays/prod
+    targetRevision: main
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
