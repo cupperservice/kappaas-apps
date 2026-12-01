@@ -28,7 +28,7 @@
 | 同期するブランチ | `release` | `dev` |
 | Grafana | https://grafana.local | https://grafana-dev.local |
 | kakeibon | http://kakeibon.local、外部公開 https://kakeibon.kappa-as.com（Cloudflare Tunnel） | https://kakeibon-dev.local（LAN 内のみ） |
-| weather-forecast | http://weather-forecast.local（LAN 内のみ） | https://weather-forecast-dev.local（LAN 内のみ） |
+| weather-forecast | http://weather-forecast.local、外部公開 https://weather-forecast.kappa-as.com（Cloudflare Tunnel） | https://weather-forecast-dev.local（LAN 内のみ） |
 | AWS | IAM Roles Anywhere（本番の CA） | IAM Roles Anywhere（開発の CA） |
 
 - 2 つのクラスタは完全に別（etcd・CA・Argo CD・AWS のトラストアンカーすべて別）。開発で壊しても本番に影響しない
@@ -73,7 +73,7 @@ Cilium・MetalLB・Contour は Argo CD の管理外（クラスタ構築時に h
 | サービス | 使うもの | 手順 |
 |---|---|---|
 | GitHub | このリポジトリ（public）、Argo CD のログイン（OAuth App）、kakeibon のイメージ（GHCR） | [03-external.md](03-external.md) |
-| Cloudflare | Tunnel `k8s-on-prem`（kakeibon.kappa-as.com を本番に転送） | [03-external.md](03-external.md) |
+| Cloudflare | Tunnel `k8s-on-prem`（kakeibon.kappa-as.com・weather-forecast.kappa-as.com を本番に転送） | [03-external.md](03-external.md) |
 | AWS（ap-northeast-1） | Secrets Manager、IAM Roles Anywhere、kakeibon の DynamoDB・S3・SES | [03-external.md](03-external.md)、[06-gitops.md](06-gitops.md) |
 
 ## Mac（作業端末）に必要なもの

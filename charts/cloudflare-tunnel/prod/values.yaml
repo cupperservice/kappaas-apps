@@ -8,3 +8,5 @@ cloudflare-tunnel:
     ingress:
       - hostname: kakeibon.kappa-as.com
         service: http://client.kakeibon.svc.cluster.local:3000
+      - hostname: weather-forecast.kappa-as.com
+        service: http://weather-forecast.app-weather-forecast.svc.cluster.local:8080
