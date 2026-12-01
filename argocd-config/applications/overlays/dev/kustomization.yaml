@@ -8,3 +8,4 @@ resources:
 # patches/<base のファイル名>-patch.yaml
 patches:
   - path: patches/app-kakeibon-patch.yaml
+  - path: patches/app-weather-forecast-patch.yaml

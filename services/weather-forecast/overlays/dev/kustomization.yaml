@@ -1,0 +1,13 @@
+# 開発クラスタ（altair）用。argocd-config/applications/overlays/dev の app-weather-forecast が dev ブランチから同期する
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  # https://weather-forecast-dev.local のサーバー証明書
+  - weather-forecast-tls.yaml
+
+# patches/<base のパス>-patch.yaml
+patches:
+  - path: patches/deployment-patch.yaml
+  - path: patches/httpproxy-patch.yaml

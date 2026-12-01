@@ -65,7 +65,7 @@ Argo CD とは別に、本番用と開発用を作る。
 
 ## Cloudflare Tunnel（本番のみ）
 
-kakeibon.kappa-as.com を本番の kakeibon に転送する。cloudflared は本番クラスタの中で動く（`charts/cloudflare-tunnel`）。
+kakeibon.kappa-as.com を本番の kakeibon に、weather-forecast.kappa-as.com を本番の weather-forecast に転送する。cloudflared は本番クラスタの中で動く（`charts/cloudflare-tunnel`）。
 
 **[Mac]**
 
@@ -73,9 +73,11 @@ kakeibon.kappa-as.com を本番の kakeibon に転送する。cloudflared は本
 cloudflared tunnel login                              # ブラウザで kappa-as.com のゾーンを選ぶ
 cloudflared tunnel create k8s-on-prem                 # ~/.cloudflared/<トンネル ID>.json ができる
 cloudflared tunnel route dns k8s-on-prem kakeibon.kappa-as.com
+cloudflared tunnel route dns k8s-on-prem weather-forecast.kappa-as.com
 ```
 
 - `charts/cloudflare-tunnel/prod/values.yaml` の `account`・`tunnelId`・`ingress` を合わせる
+- 公開するホスト名を足すときは、`route dns` で DNS を登録し、`ingress` に hostname と転送先（`http://<Service>.<Namespace>.svc.cluster.local:<ポート>`）を足す
 - credentials（`<トンネル ID>.json`）を Secrets Manager の `kappaas-apps/cloudflare/credentials` に入れる（下の表）。ExternalSecret が Secret `cloudflare-tunnel-credentials` の `credentials.json` にする
 - トンネルのトークンが必要なとき（今の構成では使わない）: `cloudflared tunnel token --cred-file ./credentials.json k8s-on-prem`（以前の README には `k0s-on-prem` とあったが、トンネル名は `k8s-on-prem`）
 
@@ -109,7 +111,7 @@ external-secrets（ESO）がクラスタに取り込む。値は画面に出さ�
 | 名前 | 中身 | 使う場所 |
 |---|---|---|
 | `kappaas-apps/repositories/kappaas-apps/github-personal-access-token` | PAT の文字列 | `argocd-config/repositories/base/kappaas-apps.yaml`（両環境） |
-| `kappaas-apps/ghcr/github-personal-access-token` | Docker の認証 JSON（`{"auths":{"ghcr.io":{"auth":"<base64(ユーザー名:PAT)>"}}}`） | `services/kakeibon/base/external-secrets.yaml`（両環境） |
+| `kappaas-apps/ghcr/github-personal-access-token` | Docker の認証 JSON（`{"auths":{"ghcr.io":{"auth":"<base64(ユーザー名:PAT)>"}}}`） | `services/kakeibon/base/external-secrets.yaml`・`services/weather-forecast/base/external-secrets.yaml`（両環境） |
 | `kappaas-apps/cloudflare/credentials` | トンネルの credentials JSON | `charts/cloudflare-tunnel`（本番のみ） |
 | `kakeibon/jwt-secret` | JWT の署名鍵（文字列） | `services/kakeibon/overlays/prod`（本番） |
 | `kakeibon-dev/jwt-secret` | JWT の署名鍵（文字列） | `services/kakeibon/overlays/dev`（開発） |

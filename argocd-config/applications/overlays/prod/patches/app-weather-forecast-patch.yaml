@@ -1,0 +1,10 @@
+# 本番は release ブランチの services/weather-forecast/overlays/prod を同期する
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: app-weather-forecast
+  namespace: argocd
+spec:
+  source:
+    path: services/weather-forecast/overlays/prod
+    targetRevision: release

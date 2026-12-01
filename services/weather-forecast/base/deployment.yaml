@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: weather-forecast
+  namespace: app-weather-forecast
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: weather-forecast
+  template:
+    metadata:
+      labels:
+        app: weather-forecast
+    spec:
+      imagePullSecrets:
+        - name: weather-forecast-ghcr-secret
+      containers:
+        - name: weather-forecast
+          image: ghcr.io/cupperservice/weather-forecast:sha-f399099
+          ports:
+            - containerPort: 8080
+          # 使用量が分からないので小さめ。様子を見て調整する
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3

@@ -21,7 +21,7 @@ applications/                 root-app が同期する Application（Argo CD の
     └── patches/<base のファイル名>-patch.yaml   ブランチ・環境ごとの values を足す
 
 argocd-config/
-├── applications/             業務アプリの Application（app-kakeibon）
+├── applications/             業務アプリの Application（app-kakeibon・app-weather-forecast）
 └── repositories/             リポジトリの認証情報（ExternalSecret）
     （それぞれ base/ と overlays/{prod,dev}/）
 
@@ -35,6 +35,10 @@ charts/<chart>/               Helm チャートのラッパー
 services/kakeibon/            業務アプリ kakeibon（operations/kakeibon.md）
 ├── base/
 └── overlays/{prod,dev}/patches/
+
+services/weather-forecast/    業務アプリ weather-forecast（operations/weather-forecast.md）
+├── base/
+└── overlays/{prod,dev}/
 
 bootstrap/                    クラスタ構築時に kubectl apply するもの（setup/06-gitops.md）
 aws/rolesanywhere.yaml        IAM Roles Anywhere の CloudFormation テンプレート（operations/aws-iam.md）

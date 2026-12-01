@@ -1,0 +1,10 @@
+# 開発は dev ブランチの services/weather-forecast/overlays/dev を同期する
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: app-weather-forecast
+  namespace: argocd
+spec:
+  source:
+    path: services/weather-forecast/overlays/dev
+    targetRevision: dev
