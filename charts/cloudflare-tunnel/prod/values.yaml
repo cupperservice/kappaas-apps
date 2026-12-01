@@ -5,6 +5,9 @@ cloudflare-tunnel:
     tunnelName: "k8s-on-prem"
     tunnelId: "ab2f1684-8428-4779-a5ad-39bdb5813e5d"
     secretName: cloudflare-tunnel-credentials
+    # このトンネルは Cloudflare のダッシュボードで設定を管理している（リモート管理）。cloudflared は起動後に
+    # ダッシュボードの設定で上書きするので、この ingress は使われない。ホスト名の追加はダッシュボードで行い、
+    # ここは記録として揃えておく（docs/setup/03-external.md「Cloudflare Tunnel」）
     ingress:
       - hostname: kakeibon.kappa-as.com
         service: http://client.kakeibon.svc.cluster.local:3000
