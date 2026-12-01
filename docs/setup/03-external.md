@@ -65,7 +65,7 @@ Argo CD とは別に、本番用と開発用を作る。
 
 ## Cloudflare Tunnel（本番のみ）
 
-kakeibon.kappa-as.com を本番の kakeibon に転送する。cloudflared は本番クラスタの中で動く（`charts/cloudflare-tunnel`）。
+kakeibon.kappa-as.com を本番の kakeibon に、weather-forecast.kappa-as.com を本番の weather-forecast に転送する。cloudflared は本番クラスタの中で動く（`charts/cloudflare-tunnel`）。
 
 **[Mac]**
 
@@ -73,9 +73,11 @@ kakeibon.kappa-as.com を本番の kakeibon に転送する。cloudflared は本
 cloudflared tunnel login                              # ブラウザで kappa-as.com のゾーンを選ぶ
 cloudflared tunnel create k8s-on-prem                 # ~/.cloudflared/<トンネル ID>.json ができる
 cloudflared tunnel route dns k8s-on-prem kakeibon.kappa-as.com
+cloudflared tunnel route dns k8s-on-prem weather-forecast.kappa-as.com
 ```
 
 - `charts/cloudflare-tunnel/prod/values.yaml` の `account`・`tunnelId`・`ingress` を合わせる
+- 公開するホスト名を足すときは、`route dns` で DNS を登録し、`ingress` に hostname と転送先（`http://<Service>.<Namespace>.svc.cluster.local:<ポート>`）を足す
 - credentials（`<トンネル ID>.json`）を Secrets Manager の `kappaas-apps/cloudflare/credentials` に入れる（下の表）。ExternalSecret が Secret `cloudflare-tunnel-credentials` の `credentials.json` にする
 - トンネルのトークンが必要なとき（今の構成では使わない）: `cloudflared tunnel token --cred-file ./credentials.json k8s-on-prem`（以前の README には `k0s-on-prem` とあったが、トンネル名は `k8s-on-prem`）
 
