@@ -72,12 +72,18 @@ kakeibon.kappa-as.com を本番の kakeibon に、weather-forecast.kappa-as.com 
 ```bash
 cloudflared tunnel login                              # ブラウザで kappa-as.com のゾーンを選ぶ
 cloudflared tunnel create k8s-on-prem                 # ~/.cloudflared/<トンネル ID>.json ができる
-cloudflared tunnel route dns k8s-on-prem kakeibon.kappa-as.com
-cloudflared tunnel route dns k8s-on-prem weather-forecast.kappa-as.com
 ```
 
-- `charts/cloudflare-tunnel/prod/values.yaml` の `account`・`tunnelId`・`ingress` を合わせる
-- 公開するホスト名を足すときは、`route dns` で DNS を登録し、`ingress` に hostname と転送先（`http://<Service>.<Namespace>.svc.cluster.local:<ポート>`）を足す
+- `charts/cloudflare-tunnel/prod/values.yaml` の `account`・`tunnelId` を合わせる
+- **このトンネルは Cloudflare のダッシュボードで設定を管理している（リモート管理）。** cloudflared は起動後にダッシュボードの設定を受け取って上書きするので、values の `ingress` は使われない（ログに `Updated to new configuration ... version=<N>` が出る）
+- 公開するホスト名を足すときは、ダッシュボードで追加する（2026-12-01 に weather-forecast で確認。values の `ingress` と `route dns` だけでは 404 になった）
+  1. Zero Trust → Networks → Tunnels → `k8s-on-prem` → Public Hostname（Published application routes）→ Add
+  2. Subdomain・Domain（`kappa-as.com`）、Type `HTTP`、URL `<Service>.<Namespace>.svc.cluster.local:<ポート>`
+  3. DNS の CNAME も一緒に作られる（`cloudflared tunnel route dns` で先に作ってあれば、それを使う）
+  4. cloudflared のログに新しい version の設定が出て、そのホスト名が含まれていることを確認する
+  - values の `ingress` は記録として、ダッシュボードの内容と揃えておく
+- 今ダッシュボードにあるもの: kakeibon.kappa-as.com → `client.kakeibon.svc.cluster.local:3000`、weather-forecast.kappa-as.com → `weather-forecast.app-weather-forecast.svc.cluster.local:8080`
+- 登録前に名前を引いた Mac は「存在しない」をしばらく覚えている。開けなければ `sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder`
 - credentials（`<トンネル ID>.json`）を Secrets Manager の `kappaas-apps/cloudflare/credentials` に入れる（下の表）。ExternalSecret が Secret `cloudflare-tunnel-credentials` の `credentials.json` にする
 - トンネルのトークンが必要なとき（今の構成では使わない）: `cloudflared tunnel token --cred-file ./credentials.json k8s-on-prem`（以前の README には `k0s-on-prem` とあったが、トンネル名は `k8s-on-prem`）
 
