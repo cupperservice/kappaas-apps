@@ -31,6 +31,69 @@ kubectl --context prod get pods -A -o wide | grep -v -E 'Running|Completed'   # 
 - drain が PDB で止まる場合は、そのアプリの replicas と PDB を確認する（本番は replicas 2 以上・PDB で 1 台ずつ）
 - 次のノードに進む前に etcd の health を確認する
 
+## 本番を全台停止する・起動する
+
+停電対策や長期の不在などで、本番 3 台をすべて止めるとき。
+
+- 3 台とも etcd のメンバーなので、2 台止まった時点で etcd が過半数を失い API が止まる。**1 台ずつ drain するのではなく、まとめて止めてまとめて起動する**
+- 停止中は kakeibon（https://kakeibon.kappa-as.com）・weather-forecast（https://weather-forecast.kappa-as.com）が使えない。アラートの通知（Alertmanager）も止まる
+- ノードのローカルディスク（openebs-hostpath）にデータを持つ Pod がある: Prometheus（PV は capella）、Grafana（PV は sirius）。この Pod はそのノードでしか起動しない
+
+### 事前
+
+1. **[Mac]** 状態を確認する: 3 台 Ready、etcd 3 メンバー healthy（上の「etcd の状態を見る」）、全アプリ Synced / Healthy、Running / Completed 以外の Pod が無い
+2. **[Mac]** etcd のスナップショットを Mac に保存する（万一 etcd が壊れたときの復旧用）
+
+   ```bash
+   D=$(date +%F)
+   kubectl --context prod -n kube-system exec etcd-sirius -- etcdctl --endpoints=https://127.0.0.1:2379 \
+     --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt \
+     --key=/etc/kubernetes/pki/etcd/server.key snapshot save /var/lib/etcd/snapshot-$D.db
+   ssh sirius "sudo cat /var/lib/etcd/snapshot-$D.db" > ~/k8s-backup/etcd-snapshot-$D.db
+   ssh sirius "sudo rm /var/lib/etcd/snapshot-$D.db"
+   ls -l ~/k8s-backup/etcd-snapshot-$D.db           # 数十 MB 程度
+   ```
+
+3. **[node]** 長く止める場合は、kubeadm の証明書の期限を確認する（`ssh sirius sudo kubeadm certs check-expiration`）。停止中に期限が来るなら、起動後に 3 台で `sudo kubeadm certs renew all` と、static pod（apiserver など）の再起動が必要
+4. （任意・1 回だけ）kubelet の graceful node shutdown を有効にする。今は `shutdownGracePeriod: 0s` で、poweroff のときに Pod が終了処理をせずに止まる（Prometheus は WAL から復旧するので必須ではない）。
+   `kube-system/kubelet-config` に `shutdownGracePeriod: 60s`・`shutdownGracePeriodCriticalPods: 20s` を書き、下の「kubelet の設定を変える」で 3 台に反映する
+
+### 停止
+
+- drain・cordon はしない（移す先が無く、PDB で止まる）
+- **3 台を続けて止める。** 間が空くと、残ったノードで Pod の付け替えやアラートが起きる
+
+```bash
+# [Mac]
+for h in spica capella sirius; do ssh $h sudo poweroff; done
+# 1〜2 分後。すべて「停止」になること
+for ip in 192.168.3.127 192.168.3.126 192.168.3.124; do ping -c1 -t2 $ip >/dev/null && echo "$ip まだ応答" || echo "$ip 停止"; done
+```
+
+- 電源ケーブルを抜くのは、電源ランプが消えてから
+
+### 起動
+
+1. **[本体]** 3 台の電源ボタンを押す。順番は問わないが、数分以内にそろえる（etcd は 2 台そろうまで動かず、その間 apiserver が再起動を繰り返すのは正常）
+2. **[Mac]** 5〜10 分待ってから確認する
+
+   ```bash
+   ping -c3 192.168.3.250                                    # VIP（kube-vip）
+   kubectl --context prod get nodes                          # 3 台 Ready
+   for h in sirius capella spica; do echo "$h: $(ssh $h "grep MHz /proc/cpuinfo | head -1")"; done   # 数百 MHz なら下の「SMC による CPU の強制減速」
+   kubectl --context prod get pods -A -o wide | grep -v -E 'Running|Completed'   # 見出しだけ
+   kubectl --context prod -n monitoring get pods -o wide | grep -E 'prometheus-kube|grafana'          # Prometheus は capella、Grafana は sirius
+   kubectl --context prod -n argocd get app                  # 全 Synced / Healthy
+   kubectl --context prod get secretstore,externalsecret,certificate -A        # Ready / SecretSynced
+   curl -s -o /dev/null -w "%{http_code}\n" https://kakeibon.kappa-as.com/     # 200
+   ```
+
+   - etcd の health も確認する（上の「etcd の状態を見る」。3 つとも healthy）
+   - https://argocd.local に開ける・ログインできる
+3. Unknown や Terminating のまま残る Pod があれば削除する（まとめて止めれば通常は出ない）
+
+- 停止中に期限が来た証明書（cert-manager の Certificate）は、起動後に cert-manager が自動で更新する。AWS の一時資格情報もサイドカーが取り直す
+
 ## altair（開発）を止める・起動する
 
 開発は必要なときだけ起動してよい。止めても本番には影響しない。
