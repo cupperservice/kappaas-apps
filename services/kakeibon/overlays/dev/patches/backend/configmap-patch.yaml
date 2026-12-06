@@ -8,3 +8,5 @@ metadata:
 data:
   S3_DATA_BUCKET_NAME: "kakeibo-data-bucket-dev"
   DYNAMODB_TABLE_NAME: "kakeibon-dev"
+  # メール（招待・登録確認・精算の通知など）のリンクと OAuth のリダイレクト先。ないと http://localhost:3000 になる
+  CLIENT_BASE_URL: "https://kakeibon-dev.local"
