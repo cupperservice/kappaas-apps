@@ -3,5 +3,5 @@ name: cert-manager
 version: 1.0.0
 dependencies:
   - name: cert-manager
-    version: 1.21.3
+    version: 1.22.0
     repository: oci://quay.io/jetstack/charts
