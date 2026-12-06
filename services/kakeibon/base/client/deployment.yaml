@@ -17,7 +17,7 @@ spec:
         - name: kakeibon-ghcr-secret
       containers:
         - name: client
-          image: ghcr.io/cupperservice/kakeibon-client:e4449aa5ab6d89c5331be8d3898cec386665f5b9
+          image: ghcr.io/cupperservice/kakeibon-client:0e5ad751f2999c6d8c684e4c0a17d9139640c045
           ports:
             - containerPort: 3000
           envFrom:
