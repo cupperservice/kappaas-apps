@@ -68,33 +68,3 @@ kakeibon-backend と同じ形にする。
 1. `aws/rolesanywhere.yaml` にロールを足す（信頼ポリシーの CN を新しい名前に、権限は必要なものだけ）。プロファイルの `RoleArns` にも足す
 2. その Pod に、k8s-ca で発行する Certificate（CN を 1 と同じに）・ARN の ConfigMap・サイドカーを足す（`services/kakeibon/base/backend/` の `aws-certificate.yaml`・`aws-config.yaml`・`deployment.yaml` が見本）
 3. スタックを更新して、Outputs の ARN を ConfigMap に書く
-
-## 残っている作業: 旧ロール KppaasRole の削除（段階 C-4、2026-12-01 ごろ）
-
-2026-11-23 まで本番で使っていた共用の aws-credential-helper のロール `KppaasRole` と、旧トラストアンカー・旧プロファイルを削除する（経緯は [history/2026-11-prod-migration.md](../history/2026-11-prod-migration.md)）。
-今のスタック（`kappaas-prod-rolesanywhere`）のものとは別なので、ID を取り違えない。
-
-```bash
-# [Mac] 1. CloudTrail で KppaasRole が 2026-11-23 以降使われていないこと（何も出なければ使われていない）
-aws cloudtrail lookup-events --region ap-northeast-1 \
-  --lookup-attributes AttributeKey=ResourceName,AttributeValue=arn:aws:iam::391726422976:role/KppaasRole \
-  --start-time 2026-11-24 --query 'Events[].[EventTime,EventName]' --output text
-
-# 2. 旧プロファイル・旧トラストアンカーの ID を確認（今のスタックのもの a0d8433e-… / 76d3d14c-…・f02a3107-… / 5b8d5ceb-… 以外）
-aws rolesanywhere list-profiles --region ap-northeast-1 --query 'profiles[].[name,profileId,roleArns]' --output json
-aws rolesanywhere list-trust-anchors --region ap-northeast-1 --query 'trustAnchors[].[name,trustAnchorId]' --output text
-
-# 3. 削除（旧プロファイルは 591bccad-ba10-4397-b798-5de2d5795f17 のはず。2 で確認した ID を使う）
-aws rolesanywhere delete-profile --region ap-northeast-1 --profile-id <旧プロファイルの ID>
-aws rolesanywhere delete-trust-anchor --region ap-northeast-1 --trust-anchor-id <旧トラストアンカーの ID>
-aws iam list-role-policies --role-name KppaasRole
-aws iam list-attached-role-policies --role-name KppaasRole
-aws iam delete-role-policy --role-name KppaasRole --policy-name <上で表示された名前>     # インラインポリシーごとに
-aws iam detach-role-policy --role-name KppaasRole --policy-arn <アタッチされたポリシー>   # あれば
-aws iam delete-role --role-name KppaasRole
-```
-
-- [ ] CloudTrail で KppaasRole が使われていないことを確認
-- [ ] 旧プロファイル・旧トラストアンカーの削除
-- [ ] KppaasRole の削除
-- 終わったら、この節を消して history に記録を残す

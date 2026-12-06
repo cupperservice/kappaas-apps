@@ -12,7 +12,7 @@
 | ロール名 | external-secrets: 本番 `KappaasExternalSecretsRole`、開発 `KappaasDevExternalSecretsRole`（kakeibon-backend 用は段階 2 でテンプレートに追加） |
 | サイドカーの ARN | 環境ごとに違うので `charts/external-secrets/{prod,dev}/values.yaml` の `aws.*` に書き、ConfigMap `external-secrets-aws` 経由でサイドカーに渡す（サイドカーの定義は共通の `values.yaml` に 1 つ） |
 | 進め方 | **段階 1**: external-secrets（このリポジトリ。実装済み）。**段階 2**: kakeibon-backend（サイドカー・Certificate は `services/kakeibon/base/backend`、ARN は `overlays/<env>/patches/backend/aws-config-patch.yaml`。開発は 2026-11-22、本番は prod-cluster.md の段階 C で反映）。マニフェストは kakeibon-apps から `services/kakeibon` に移した（[kakeibon.md](../operations/kakeibon.md)）。下の文中の kakeibon-apps の `components/backend/...` は `services/kakeibon/base/backend/...` と読み替える |
-| 共用の aws-credential-helper | **廃止**（2026-11-23。Application・chart・Dependabot の設定を削除。prod-cluster.md の段階 C-3）。開発は段階 1 で、本番は kakeibon-backend をサイドカーに切り替えた後に外した。残りは KppaasRole と旧トラストアンカー・プロファイルの削除（ステップ 5） |
+| 共用の aws-credential-helper | **廃止**（2026-11-23。Application・chart・Dependabot の設定を削除。prod-cluster.md の段階 C-3）。開発は段階 1 で、本番は kakeibon-backend をサイドカーに切り替えた後に外した。KppaasRole と旧トラストアンカー・プロファイルも 2026-12-06 に削除した（ステップ 5。2026-11-prod-migration.md の C-4） |
 | 開発の kakeibon-backend | サイドカーで `KakeibonBackendDevRole` を使う（テーブル `kakeibon-dev`、バケット `kakeibo-data-bucket-dev`、SES は共用。docs/kakeibon-dev-aws.md） |
 | 本番テーブル | 本番は 2026-11-19 に `kakeibon-dev` から `kakeibon-prod` に移した（[kakeibon-dev-aws.md](2026-11-kakeibon-dev-aws.md) の手順 1）。下の文中の本番の `kakeibon-dev` は `kakeibon-prod` と読み替える（aws/rolesanywhere.yaml の KakeibonBackendRole は kakeibon-prod を指す） |
 
@@ -581,6 +581,8 @@ done
 
 ### 5. KppaasRole を削除 [AWS]（ステップ 4 から 1 週間ほど様子を見てから）
 
+> 2026-12-06 に実施。本番もスタックで新しいトラストアンカー・プロファイルを作ったので、下の update-profile は使わず、旧プロファイル（`591bccad-…`）・旧トラストアンカー（`04787480-…`）を削除してから KppaasRole を削除した（[2026-11-prod-migration.md](2026-11-prod-migration.md) の C-4）。
+
 ```bash
 aws rolesanywhere update-profile --profile-id 591bccad-ba10-4397-b798-5de2d5795f17 \
   --role-arns \
@@ -593,8 +595,8 @@ aws iam delete-role-policy --role-name KppaasRole --policy-name <上で表示さ
 aws iam delete-role --role-name KppaasRole
 ```
 
-- [ ] プロファイルの roleArns が 2 つ
-- [ ] KppaasRole 削除
+- [x] 旧プロファイル・旧トラストアンカーの削除（update-profile の代わり）
+- [x] KppaasRole 削除
 
 ---
 
