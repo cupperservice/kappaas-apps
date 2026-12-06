@@ -3,7 +3,7 @@
 > **記録**（2026-11 の作業）。現在の構築・運用の手順は [docs/README.md](../README.md)。
 > 元は prod-cluster.md・argocd-self-managed.md・kakeibon.md にあった記録をまとめたもの。文中のファイル名・リンクは当時のもの。
 
-## base / overlays 構成・release ブランチへの移行（段階 A・B は 2026-11-23 完了、段階 C は未実施）
+## base / overlays 構成・release ブランチへの移行（段階 A・B は 2026-11-23、段階 C は 2026-12-06 に完了）
 
 本番の root-app を `main` / `applications/base`（旧構成）から `release` / `applications/overlays/prod` に切り替え、
 dev に入っていた変更（#8〜#18）を本番に入れた。一度に入れず、次の 3 段階に分けた。
@@ -12,7 +12,7 @@ dev に入っていた変更（#8〜#18）を本番に入れた。一度に入�
 |---|---|---|
 | A | root-app を release に切り替える（構成だけ。中身は変えない） | 2026-11-23 完了 |
 | B | 本番の rolesanywhere スタックを作り、dev → main → release で本番に反映 | 2026-11-23 完了 |
-| C | kakeibon-backend のサイドカーを本番に入れ、共用 aws-credential-helper・KppaasRole を廃止 | 未実施 |
+| C | kakeibon-backend のサイドカーを本番に入れ、共用 aws-credential-helper・KppaasRole を廃止 | 2026-12-06 完了（C-4 以外は 2026-11-23） |
 
 **順番の理由**: 段階 A を最初に行う。旧構成の root-app（main / applications/base）が動いている間に新構成を main に入れると、
 root-app が環境ごとの値の無い base を同期し、aws-credential-helper（ARN が消える）と cloudflare-tunnel（トンネル設定が消える）が
@@ -81,7 +81,7 @@ root-app が環境ごとの値の無い base を同期し、aws-credential-helpe
 戻し方（段階 B の後に問題が出た場合）: main → release のマージを revert する PR を release に入れると、本番は fcbccc1 の状態に戻る。
 external-secrets で問題が出ても、作成済みの Secret は残るので kakeibon はすぐには止まらない。
 
-### 段階 C: kakeibon-backend のサイドカーと共用 helper の廃止（C-1〜C-3・C-5 は 2026-11-23、C-4 は未実施）
+### 段階 C: kakeibon-backend のサイドカーと共用 helper の廃止（C-1〜C-3・C-5 は 2026-11-23、C-4 は 2026-12-06）
 
 [iam-roles-anywhere.md](2026-11-iam-roles-anywhere.md) の段階 2 の本番分とステップ 4・5。
 
@@ -90,7 +90,11 @@ external-secrets で問題が出ても、作成済みの Secret は残るので 
 3. **C-3**: 共用の aws-credential-helper を廃止する（`applications/base/aws-credential-helper.yaml`・`charts/aws-credential-helper/`・Dependabot の docker の設定を削除）
    - Application に finalizer があるので、Argo CD が DaemonSet・Service・Certificate を削除する。Namespace `aws-credential-helper` は残るので、空になったら手で削除する
    - 確認: 各ノードの 9911 番ポートが LAN から応答しない（下のコマンド）
-4. **C-4（未実施）**: 1 週間ほど様子を見て、KppaasRole と旧トラストアンカー・プロファイルを削除する（iam-roles-anywhere.md のステップ 5。CloudTrail で KppaasRole が使われていないことを確認してから）
+4. **C-4（2026-12-06）**: KppaasRole と旧トラストアンカー・プロファイルを削除した（iam-roles-anywhere.md のステップ 5）
+   - 削除前の確認: KppaasRole の RoleLastUsed が 2026-11-22T23:02:06Z（C-3 の日）、CloudTrail で 2026-11-24 以降のイベントなし。旧プロファイルの roleArns は KppaasRole だけ
+   - 削除したもの: 旧プロファイル `KappaasProfile`（`591bccad-ba10-4397-b798-5de2d5795f17`）、旧トラストアンカー `kappaas`（`04787480-a940-4438-8b81-8551d90d2765`）、KppaasRole（インラインポリシー `KakeibonESOPolicy` を消してからロールを削除。アタッチされたポリシーはなし）
+   - 残っているのはスタックで作った本番 `kappaas-prod`・開発 `kappaas-dev` のトラストアンカー・プロファイルだけ
+   - 削除後、本番の SecretStore は Valid、ExternalSecret はすべて SecretSynced、Application はすべて Synced / Healthy
 5. **C-5**: kakeibon-apps リポジトリの認証情報（`argocd-config/repositories/base/kakeibon-apps.yaml`）を削除する
    - ExternalSecret の creationPolicy が Owner なので、Secret `kakeibon-apps-secret` も一緒に消える
    - Secrets Manager の `kappaas-apps/repositories/kakeibon-apps/github-personal-access-token` も不要になる（削除は手で。GitHub の PAT も失効させる）
@@ -108,7 +112,7 @@ done
 - [x] 段階 A
 - [x] 段階 B
 - [x] 段階 C の C-1〜C-3・C-5
-- [ ] 段階 C の C-4（KppaasRole と旧トラストアンカー・プロファイルの削除）→ 手順は [operations/aws-iam.md](../operations/aws-iam.md)
+- [x] 段階 C の C-4（KppaasRole と旧トラストアンカー・プロファイルの削除、2026-12-06）
 
 
 ---
