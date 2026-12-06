@@ -273,3 +273,20 @@ sudo journalctl -k -b -1 --no-pager | grep -i -E 'oom|out of memory|hung task|so
 sudo journalctl -b -1 -u kubelet --no-pager | grep -i -E 'evict|pressure' | tail -30
 grep MHz /proc/cpuinfo        # 今も遅ければ上の SMC を疑う
 ```
+
+- 固まる直前に何が起きたかは、重要度を問わず全部のログを見る: `sudo journalctl -b -1 --since "<日時>" --no-pager | tail -80`
+- 起動の一覧（いつ起動・停止したか）: `journalctl --list-boots --no-pager | tail -5`。きれいに止めた起動は、最後に `systemd-poweroff`・`Journal stopped` が残る
+
+### 記録
+
+| 日付 | ノード | 症状 | 対処 | 備考 |
+| ---- | ------ | ---- | ---- | ---- |
+| 2026-11-02 | （1 台） | 操作できなくなった | 再起動 | 原因は未特定。SMC と同じ症状だった可能性がある |
+| 2026-12-06 | spica | 01:30 UTC 頃から固まった。ping と 22 番ポートは応答するが SSH でログインできず、kube-apiserver（6443）は閉じていた。01:36 に NotReady | 電源ボタン長押しで停止 → 電源ケーブルを抜いて SMC リセット → 起動（02:04 UTC）で復旧 | 下の「2026-12-06 の spica」 |
+
+#### 2026-12-06 の spica
+
+- ログは 01:30:33 の sysstat を最後に途切れ、エラー・警告は無い（OOM・hung task・soft lockup・watchdog・I/O エラーも無し）。Prometheus でも直前までファン約 1,800 rpm・周波数・load は正常で、SMC の強制減速ではない。カーネルの固まりかハードウェアの不調と考えられるが、特定できていない
+- その日の 00:35 UTC に全台を手動で停止・起動していた。その起動で **spica だけ本体の時計（RTC）が 2026-09-16 になっていた**（約 80 日遅れ）。起動直後に kubelet が失敗し、00:50 に chrony が時計を進めて直した（Pod の再起動の欄に「80d ago」と出たのはこのため）。sirius・capella はずれておらず、SMC リセット後の起動（02:04）でも spica はずれなかった。固まったのは時計を直してから約 40 分後で、関係があるかは不明
+- 影響: spica の Pod が Terminating のまま残り、StatefulSet の argocd-application-controller と Alertmanager が作り直されなかった。そのため Argo CD の同期が約 1 時間止まった（Deployment の Pod は他のノードで作り直され、サービスは継続）
+- 再発したら spica のハードウェアの不調を疑う。全台を停止・起動したときに時計がずれていないか（`sudo journalctl -b 0 | grep chronyd` に `wrong by` が出ないか）も見る
