@@ -141,7 +141,8 @@ for d in /var/openebs /var/lib/etcd /var/lib/containerd; do findmnt -M $d -n -o 
 # [node] 初回だけ sudo apt install smartmontools
 lsblk -d -o NAME,MODEL,SIZE        # nvme0n1 なら NVMe、sda なら SATA
 sudo smartctl -a /dev/nvme0        # NVMe（sirius・spica）
-sudo smartctl -a /dev/sda          # SATA（capella）
+sudo smartctl -a /dev/sda          # SATA（capella、altair の HDD）
+sudo smartctl -a /dev/sdb          # SATA（altair の SSD）
 ```
 
 見る項目:
@@ -156,10 +157,12 @@ sudo smartctl -a /dev/sda          # SATA（capella）
 | sirius | Viper VP4300L 1TB | NVMe | 2%（予備 100%） | 10.0 TB | 0 | 良好 |
 | spica | APPLE SSD AP0256H 256GB | NVMe | 10%（予備 100%） | 25.1 TB | 0 | 良好 |
 | capella | APPLE SSD SM0512G 512GB | SATA | Wear_Leveling_Count 198（THRESH 100） | 5.3 TB | 再配置・保留・CRC とも 0 | 良好 |
-| altair | （未測定） | | | | | |
+| altair（`/`） | APPLE HDD HTS541010A9E662 1TB（5,400 rpm） | SATA | 下の注意 | — | 再配置 1・保留 0・CRC 0 | **要注意** |
+| altair（`/mnt/ssd`） | APPLE SSD SM0128 128GB | SATA | （未測定） | | | |
 
 - sirius・spica の SSD は Mac mini Late 2014 の出荷時のもの（capella と同じ SM0xxxG 系）ではない。入手したときに交換済みだったと見られる
 - spica の `Power On Hours`（1,309）は電源の入切の回数（1,930）より少なく、当てにならない（Apple の NVMe は通電時間を正しく数えない）
+- altair の HDD: `Load_Cycle_Count`（ヘッドの退避の回数）が 1,225,088 回で、VALUE が 001 まで下がっている（この型の想定は 60 万回前後）。通電 19,322 時間、`Reallocated_Sector_Ct` 1。PASSED だが、いつ壊れてもおかしくない。altair は開発用で、HDD に残っているのは OS（`/`）だけ（I/O の多い 3 つは SSD。上の「altair のディスク」）。作り直すときは SSD に OS ごと入れる
 - capella の `Warning! SMART Selective Self-Test Log Structure error: invalid SMART checksum` は Apple の SSD でよく出るもので、問題ない
 
 ## kubelet の設定を変える
