@@ -135,6 +135,33 @@ for d in /var/openebs /var/lib/etcd /var/lib/containerd; do findmnt -M $d -n -o 
 - altair を作り直すときは、SSD に OS ごと入れてもよい（`/` の使用量は 30GB 弱）
 - 確認: iowait は `100*avg(rate(node_cpu_seconds_total{mode="iowait"}[5m]))`（HDD だけのときは 60〜70%、SSD に移して約 3%）
 
+## SSD の健康状態
+
+```bash
+# [node] 初回だけ sudo apt install smartmontools
+lsblk -d -o NAME,MODEL,SIZE        # nvme0n1 なら NVMe、sda なら SATA
+sudo smartctl -a /dev/nvme0        # NVMe（sirius・spica）
+sudo smartctl -a /dev/sda          # SATA（capella）
+```
+
+見る項目:
+
+- NVMe: `Percentage Used`（寿命の消費。80% を超えたら交換を検討）、`Available Spare`、`Media and Data Integrity Errors`（0 でなければ注意）
+- SATA: `Reallocated_Sector_Ct`・`Current_Pending_Sector`・`UDMA_CRC_Error_Count`（RAW_VALUE が 0 でなければ注意）、`Wear_Leveling_Count` の VALUE（THRESH の 100 に近づいたら交換を検討）
+
+### 記録（2026-12-07）
+
+| ノード | SSD | 接続 | 寿命の消費 | 書き込み量 | エラー | 判定 |
+| ------ | --- | ---- | ---------- | ---------- | ------ | ---- |
+| sirius | Viper VP4300L 1TB | NVMe | 2%（予備 100%） | 10.0 TB | 0 | 良好 |
+| spica | APPLE SSD AP0256H 256GB | NVMe | 10%（予備 100%） | 25.1 TB | 0 | 良好 |
+| capella | APPLE SSD SM0512G 512GB | SATA | Wear_Leveling_Count 198（THRESH 100） | 5.3 TB | 再配置・保留・CRC とも 0 | 良好 |
+| altair | （未測定） | | | | | |
+
+- sirius・spica の SSD は Mac mini Late 2014 の出荷時のもの（capella と同じ SM0xxxG 系）ではない。入手したときに交換済みだったと見られる
+- spica の `Power On Hours`（1,309）は電源の入切の回数（1,930）より少なく、当てにならない（Apple の NVMe は通電時間を正しく数えない）
+- capella の `Warning! SMART Selective Self-Test Log Structure error: invalid SMART checksum` は Apple の SSD でよく出るもので、問題ない
+
 ## kubelet の設定を変える
 
 kubelet の設定はクラスタの `kube-system/kubelet-config`（ConfigMap）に置き、各ノードに反映する。ConfigMap にあれば、後から join するノードにも入る。
@@ -297,7 +324,7 @@ grep MHz /proc/cpuinfo        # 今も遅ければ上の SMC を疑う
 - 1 回目（12-06 01:30 UTC〜）はログが残っていないが、見え方が同じなので同じ原因と考えている（ディスクに書けないのでログが残らない）
 - カーネルとの関係: spica は -42（11-13〜）・-43（11-19〜12-06、約 16 日）では起きていない。-44 は 11-24 に自動更新で入り、12-06 の全台の停止・起動で初めて使われ、その日に 2 回起きた
 - 他のノードとの違い: 同じ -44 でも sirius（NVMe だが Apple 製ではない `Viper VP4300L`）・capella（NVMe ではない `APPLE SSD SM0512`、sda）では `completion polled` は 0 回
-- 2 回しか起きていないので、SSD の故障が重なった可能性は残る
+- 2 回しか起きていないので、SSD の故障が重なった可能性は残る。ただし 12-07 の SMART では、spica の SSD は健全だった（エラー 0・寿命の消費 10%。上の「SSD の健康状態」）
 
 **対処（12-07）**: spica だけ -43 で起動するようにした。
 
