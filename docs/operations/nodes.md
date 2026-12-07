@@ -135,6 +135,37 @@ for d in /var/openebs /var/lib/etcd /var/lib/containerd; do findmnt -M $d -n -o 
 - altair を作り直すときは、SSD に OS ごと入れてもよい（`/` の使用量は 30GB 弱）
 - 確認: iowait は `100*avg(rate(node_cpu_seconds_total{mode="iowait"}[5m]))`（HDD だけのときは 60〜70%、SSD に移して約 3%）
 
+## SSD の健康状態
+
+```bash
+# [node] 初回だけ sudo apt install smartmontools
+lsblk -d -o NAME,MODEL,SIZE        # nvme0n1 なら NVMe、sda なら SATA
+sudo smartctl -a /dev/nvme0        # NVMe（sirius・spica）
+sudo smartctl -a /dev/sda          # SATA（capella、altair の HDD）
+sudo smartctl -a /dev/sdb          # SATA（altair の SSD）
+```
+
+見る項目:
+
+- NVMe: `Percentage Used`（寿命の消費。80% を超えたら交換を検討）、`Available Spare`、`Media and Data Integrity Errors`（0 でなければ注意）
+- SATA: `Reallocated_Sector_Ct`・`Current_Pending_Sector`・`UDMA_CRC_Error_Count`（RAW_VALUE が 0 でなければ注意）、`Wear_Leveling_Count` の VALUE（THRESH の 100 に近づいたら交換を検討）
+
+### 記録（2026-12-07）
+
+| ノード | SSD | 接続 | 寿命の消費 | 書き込み量 | エラー | 判定 |
+| ------ | --- | ---- | ---------- | ---------- | ------ | ---- |
+| sirius | Viper VP4300L 1TB | NVMe | 2%（予備 100%） | 10.0 TB | 0 | 良好 |
+| spica | APPLE SSD AP0256H 256GB | NVMe | 10%（予備 100%） | 25.1 TB | 0 | 良好 |
+| capella | APPLE SSD SM0512G 512GB | SATA | Wear_Leveling_Count 198（THRESH 100） | 5.8 TB | 再配置・保留・CRC とも 0 | 良好 |
+| altair（`/`） | APPLE HDD HTS541010A9E662 1TB（5,400 rpm） | SATA | 下の注意 | — | 再配置 1・保留 0・CRC 0 | **要注意** |
+| altair（`/mnt/ssd`） | APPLE SSD SM0128F 128GB | SATA | Wear_Leveling_Count 163（THRESH 100） | 36.5 TB | 再配置・保留・CRC とも 0 | 良好（消耗は SSD の中で最も進んでいる） |
+
+- sirius・spica の SSD は Mac mini Late 2014 の出荷時のもの（capella と同じ SM0xxxG 系）ではない。入手したときに交換済みだったと見られる
+- spica の `Power On Hours`（1,309）は電源の入切の回数（1,930）より少なく、当てにならない（Apple の NVMe は通電時間を正しく数えない）
+- altair の HDD: `Load_Cycle_Count`（ヘッドの退避の回数）が 1,225,088 回で、VALUE が 001 まで下がっている（この型の想定は 60 万回前後）。通電 19,322 時間、`Reallocated_Sector_Ct` 1。PASSED だが、いつ壊れてもおかしくない。altair は開発用で、HDD に残っているのは OS（`/`）だけ（I/O の多い 3 つは SSD。上の「altair のディスク」）。作り直すときは SSD に OS ごと入れる
+- altair の SSD: 容量 128GB に 36.5 TB 書いていて（約 290 回分の全体の書き換え）、Wear_Leveling_Count が 163 まで下がっている（capella は 198）。etcd などを移したのは 11-25 なので、大半はそれより前（Fusion Drive の SSD 側として使われていた頃）の書き込みと見られる。当面は問題ないが、etcd を載せているので次に測ったときに下がり方を見る
+- capella の `Warning! SMART Selective Self-Test Log Structure error: invalid SMART checksum` は Apple の SSD でよく出るもので、問題ない
+
 ## kubelet の設定を変える
 
 kubelet の設定はクラスタの `kube-system/kubelet-config`（ConfigMap）に置き、各ノードに反映する。ConfigMap にあれば、後から join するノードにも入る。
@@ -250,6 +281,7 @@ sudo turbostat --debug --num_iterations 1 --interval 1 2>&1 | grep CORE_PERF_LIM
 
 - ファームウェアは起きた 2 台で版が違い、同じ版の spica では起きていない → 版では説明できない
 - 起きていない sirius だけカーネルが -42。新しいカーネル（-43 以降）の疑いが残る。**カーネルは下げずに修正版を待つ**方針。カーネルを更新したら上の表を直し、再発するか見る
+  - 2026-12-07 時点: 3 台とも -44 で起動したが、spica だけ Apple の NVMe の不具合（下の「2026-12-06・07 の spica」。SMC の件とは別）のため -43 に戻して固定した。sirius・capella は -44
 - altair の Apple Diagnostics（起動時に D キー）は ADP000（異常なし）。ただし起動時の点検なので、ときどき起きる誤動作は見逃しうる
 - 直前まで SMC の温度・ファンは正常値（最大 57℃・1,814 rpm）で、突然起きる。じわじわ熱くなった形跡はなく、ほこりなどで本当に熱がこもった線は薄い
 - 直前のログに apt・cron・applesmc・thermal・ACPI のメッセージは無い。最初に出るのは containerd・kubelet のタイムアウト
@@ -282,11 +314,42 @@ grep MHz /proc/cpuinfo        # 今も遅ければ上の SMC を疑う
 | 日付 | ノード | 症状 | 対処 | 備考 |
 | ---- | ------ | ---- | ---- | ---- |
 | 2026-11-02 | （1 台） | 操作できなくなった | 再起動 | 原因は未特定。SMC と同じ症状だった可能性がある |
-| 2026-12-06 | spica | 01:30 UTC 頃から固まった。ping と 22 番ポートは応答するが SSH でログインできず、kube-apiserver（6443）は閉じていた。01:36 に NotReady | 電源ボタン長押しで停止 → 電源ケーブルを抜いて SMC リセット → 起動（02:04 UTC）で復旧 | 下の「2026-12-06 の spica」 |
+| 2026-12-06 | spica | 01:30 UTC 頃から固まった。ping と 22 番ポートは応答するが SSH でログインできず、kube-apiserver（6443）は閉じていた。01:36 に NotReady | 電源ボタン長押しで停止 → 電源ケーブルを抜いて SMC リセット → 起動（02:04 UTC）で復旧 | 下の「2026-12-06・07 の spica」 |
+| 2026-12-06〜07 | spica | 12:10 UTC 頃から同じ症状。約 13.5 時間後（12-07 01:36 UTC）に再起動なしで自然に戻った | spica だけカーネルを 7.0.0-43 に戻した（12-07 09:31 UTC） | 同上。Slack に 21:21・09:31（JST、12 時間ごとの再通知）の通知 |
 
-#### 2026-12-06 の spica
+#### 2026-12-06・07 の spica（カーネル 7.0.0-44 と Apple の NVMe）
 
-- ログは 01:30:33 の sysstat を最後に途切れ、エラー・警告は無い（OOM・hung task・soft lockup・watchdog・I/O エラーも無し）。Prometheus でも直前までファン約 1,800 rpm・周波数・load は正常で、SMC の強制減速ではない。カーネルの固まりかハードウェアの不調と考えられるが、特定できていない
-- その日の 00:35 UTC に全台を手動で停止・起動していた。その起動で **spica だけ本体の時計（RTC）が 2026-09-16 になっていた**（約 80 日遅れ）。起動直後に kubelet が失敗し、00:50 に chrony が時計を進めて直した（Pod の再起動の欄に「80d ago」と出たのはこのため）。sirius・capella はずれておらず、SMC リセット後の起動（02:04）でも spica はずれなかった。固まったのは時計を直してから約 40 分後で、関係があるかは不明
-- 影響: spica の Pod が Terminating のまま残り、StatefulSet の argocd-application-controller と Alertmanager が作り直されなかった。そのため Argo CD の同期が約 1 時間止まった（Deployment の Pod は他のノードで作り直され、サービスは継続）
-- 再発したら spica のハードウェアの不調を疑う。全台を停止・起動したときに時計がずれていないか（`sudo journalctl -b 0 | grep chronyd` に `wrong by` が出ないか）も見る
+**原因（と考えられるもの）**: カーネル 7.0.0-44 で、spica の SSD（Apple 純正の NVMe、`APPLE SSD AP0256H`・コントローラー `Apple S1X NVMe [106b:2001]`）の完了の割り込みが届かなくなる。
+
+- 2 回目（12-06 12:10 UTC〜）は再起動せずに戻ったので、止まっていた間のログが残った。カーネルが `nvme nvme0: I/O tag … QID … timeout, completion polled` を 1,530 回出していた（SSD は処理を終えているが割り込みが届かず、30 秒の時間切れのあとにカーネルが確かめて完了を見つける）
+  - 読み書きのたびに約 30 秒待たされ、etcd がタイムアウト（`etcdserver: request timed out`）→ kube-apiserver の probe が 500 → 6443 が閉じる → kubelet が状態を報告できず NotReady
+  - systemd-journald も書き込めず watchdog で強制終了され、ログは戻ったときに 01:36:18 の時刻でまとめて書き出された（`Missed 2201 kernel messages`）
+  - CPU・メモリ・ファンは正常のまま。ネットワークは動くので ping・SSH のポートは応答するが、ディスクが読めないのでログインできない
+- 1 回目（12-06 01:30 UTC〜）はログが残っていないが、見え方が同じなので同じ原因と考えている（ディスクに書けないのでログが残らない）
+- カーネルとの関係: spica は -42（11-13〜）・-43（11-19〜12-06、約 16 日）では起きていない。-44 は 11-24 に自動更新で入り、12-06 の全台の停止・起動で初めて使われ、その日に 2 回起きた
+- 他のノードとの違い: 同じ -44 でも sirius（NVMe だが Apple 製ではない `Viper VP4300L`）・capella（NVMe ではない `APPLE SSD SM0512`、sda）では `completion polled` は 0 回
+- 2 回しか起きていないので、SSD の故障が重なった可能性は残る。ただし 12-07 の SMART では、spica の SSD は健全だった（エラー 0・寿命の消費 10%。上の「SSD の健康状態」）
+
+**対処（12-07）**: spica だけ -43 で起動するようにした。
+
+```bash
+# [spica] -43 を自動削除されないように固定し、GRUB の既定を -43 にする
+dpkg -l | awk '/^ii/ && /7\.0\.0-43/ {print $2}' | xargs sudo apt-mark hold
+sudo cp /etc/default/grub /etc/default/grub.bak
+sudo sed -i 's|^GRUB_DEFAULT=.*|GRUB_DEFAULT="Advanced options for Ubuntu>Ubuntu, with Linux 7.0.0-43-generic"|' /etc/default/grub
+sudo update-grub
+# そのあと「1 台を再起動する」の手順で再起動し、uname -r が 7.0.0-43-generic になることを確認
+```
+
+- 新しいカーネルが自動で入っても、spica は -43 で起動し続ける。sirius・capella は -44 のまま
+- 確認: `kubectl --context prod get nodes -o custom-columns=NAME:.metadata.name,KERNEL:.status.nodeInfo.kernelVersion`、spica で `sudo journalctl -k -b 0 | grep -c 'completion polled'`（0 のまま）
+- -43 で 1〜2 週間止まらなければカーネルが原因と考えてよい。**-43 でも止まったら SSD の不調**を疑い、健康状態を見て（`sudo apt install nvme-cli` → `sudo nvme smart-log /dev/nvme0`）交換を検討する
+- 修正版のカーネル（-45 以降）を試すときは元に戻す: `sudo cp /etc/default/grub.bak /etc/default/grub && sudo update-grub`、`apt-mark showhold` で出たものを `sudo apt-mark unhold`。その後「1 台を再起動する」。再発したら -43 に戻す
+
+**影響**
+
+- 1 回目: spica の Pod が Terminating のまま残り、StatefulSet の argocd-application-controller と Alertmanager が作り直されなかった。そのため Argo CD の同期が約 1 時間止まった（Deployment の Pod は他のノードで作り直され、サービスは継続）
+- 2 回目: その時点で spica にはアプリの Pod が無く、サービス・Argo CD への影響は無し。止まっている間は etcd が 2/3（耐障害性 0）だった
+- Prometheus のアラート（KubeNodeNotReady・KubeletInstanceUnreachable・TargetDown など）が Slack に届いた。止まっている間は `repeat_interval: 12h` で 12 時間ごとに再通知される
+
+**その他（1 回目の直前の起動）**: その日の 00:35 UTC に全台を手動で停止・起動していた。その起動で **spica だけ本体の時計（RTC）が 2026-09-16 になっていた**（約 80 日遅れ）。起動直後に kubelet が失敗し、00:50 に chrony が時計を進めて直した（Pod の再起動の欄に「80d ago」と出たのはこのため）。sirius・capella はずれておらず、その後の spica の起動（02:04・12-07 09:31）でもずれていない。NVMe の件との関係は不明。全台を停止・起動したときに時計がずれていないか（`sudo journalctl -b 0 | grep chronyd` に `wrong by` が出ないか）を見る
