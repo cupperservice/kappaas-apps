@@ -5,6 +5,7 @@
 - Argo CD は `charts/argocd`（argo-cd チャートのラッパー）で管理する。Application は `applications/base/argocd.yaml`（overlay で `prod/values.yaml` / `dev/values.yaml` を足す）
 - 設定（argocd-cm / argocd-rbac-cm）は `charts/argocd/values.yaml`（共通）と `prod/values.yaml`・`dev/values.yaml`（URL・dex）に書く。**`kubectl apply` や `kubectl edit` で直接変えない**（次の Sync で戻る）
 - `argocd-secret`（dex の GitHub clientSecret、server.secretkey）はチャートで作らない（`configs.secret.createSecret: false`）。構築時に `bootstrap/argocd-dex-secret*.yaml`（gitignore 済み）で入れたものを使う
+- 全コンポーネントの Pod を `topologySpreadConstraints`（`app.kubernetes.io/part-of: argocd`、`ScheduleAnyway`）でノードに分散させる。各コンポーネントは 1 レプリカ・requests なしなので、指定しないと最も空いているノードに全部集まり、そのノードが止まると Argo CD がまるごと止まる（2026-12 に本番で全 Pod が 1 台に集まっていた）
 - **自動同期にしていない。** Argo CD 自身の更新に失敗すると Argo CD が止まり、自分では直せないため、Diff を確認してから手動で Sync する
 - リポジトリの認証情報は `argocd-config/repositories` の ExternalSecret が Secrets Manager から作る（手で apply しない）
 - 最初の導入（helm install）は [setup/06-gitops.md](../setup/06-gitops.md)
