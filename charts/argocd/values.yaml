@@ -1,5 +1,18 @@
 # prod / dev 共通の値。環境ごとの値は prod/values.yaml・dev/values.yaml
 argo-cd:
+  # 全コンポーネントの Pod をノードに分散させる（1 台が止まっても Argo CD がまるごと止まらないように）。
+  # チャートの既定の podAntiAffinity は同じコンポーネントどうしにしか効かず、各コンポーネントは 1 レプリカ・
+  # requests なしなので、指定しないと最も空いているノードに全部集まる。
+  # labelSelector を省くとコンポーネントごとに数えられるので、共通ラベル part-of で全体を数える。
+  # DoNotSchedule だとノードが止まったときに置けなくなるおそれがあるので ScheduleAnyway
+  global:
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/part-of: argocd
   configs:
     cm:
       admin.enabled: "false"
