@@ -97,7 +97,7 @@ cloudflared tunnel create k8s-on-prem                 # ~/.cloudflared/<トン�
 |---|---|---|
 | DynamoDB（`cloudformation/DynamoDB.yaml`） | `kakeibon-prod`（スタック `kakeibon-dynamodb-prod`、`Environment=prod`） | `kakeibon-dev`（スタック `kakeibon-dynamodb`） |
 | S3（`cloudformation/S3.yaml`） | `kakeibo-data-bucket`（**手作業で作ったもの。スタックなし**） | `kakeibo-data-bucket-dev`（スタック `kakeibon-s3-dev`、`Environment=dev`） |
-| SES | スタック `kakeibon-ses`（ドメイン `kawashima-kazuh.com`、送信元 `noreply@kawashima-kazuh.com`）。両環境で共用 | ← |
+| SES | スタック `kakeibon-ses-kappa-as`（ドメイン `kappa-as.com`、送信元 `noreply@kappa-as.com`、`ProjectName=kakeibon-kappa-as`）。DNS は Cloudflare で、DKIM の CNAME 3 件は手作業で登録（DNS only）。両環境で共用。旧スタック `kakeibon-ses`（`kawashima-kazuh.com`、Route53）は移行が済むまで残す | ← |
 
 ```bash
 aws cloudformation deploy --region ap-northeast-1 --stack-name kakeibon-dynamodb-prod \
