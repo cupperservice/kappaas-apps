@@ -70,7 +70,7 @@ spec:
               mountPath: /opt/bin
       containers:
         - name: backend
-          image: ghcr.io/cupperservice/kakeibon-backend:f8671bb7713a73971b2856bb780c6aea7ce427b9
+          image: ghcr.io/cupperservice/kakeibon-backend:4afd3c36902f078f694ae3d484354eb4bc1da647
           ports:
             - containerPort: 8080
           envFrom:
