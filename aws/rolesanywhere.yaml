@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: "2010-09-09"
 # クラスタ用の IAM Roles Anywhere（トラストアンカー・ロール・プロファイル）。Environment で dev / prod を選ぶ。
 # スタックは環境ごとに分ける（kappaas-dev-rolesanywhere / kappaas-prod-rolesanywhere）。手順は docs/setup/06-gitops.md の 4、docs/operations/aws-iam.md。
-# ロールは利用者ごとに分ける（docs/operations/aws-iam.md）。external-secrets コントローラー用と kakeibon-backend 用。
+# ロールは利用者ごとに分ける（docs/operations/aws-iam.md）。external-secrets コントローラー用・kakeibon-backend 用・kappaas-auth 用（開発だけ）。
 # Description は CloudFormation で日本語が「?」に化けるので英語で書く
 Description: IAM Roles Anywhere for a kappaas cluster - trust anchor, role and profile
 
@@ -34,6 +34,8 @@ Mappings:
         - arn:aws:secretsmanager:ap-northeast-1:391726422976:secret:kappaas-apps/ghcr/*
         - arn:aws:secretsmanager:ap-northeast-1:391726422976:secret:kakeibon-dev/*
         - arn:aws:secretsmanager:ap-northeast-1:391726422976:secret:kappaas-apps/monitoring-dev/*
+        # kappaas-auth のトークンの鍵（kappaas-auth リポジトリの cloudformation/cognito.yaml）
+        - arn:aws:secretsmanager:ap-northeast-1:391726422976:secret:kappaas-auth/dev/*
       # kakeibon-backend が使う DynamoDB テーブル・S3 バケット（services/kakeibon/overlays/dev と合わせる）
       KakeibonBackendRoleName: KakeibonBackendDevRole
       KakeibonTableArn: arn:aws:dynamodb:ap-northeast-1:391726422976:table/kakeibon-dev
@@ -59,6 +61,8 @@ Mappings:
 
 Conditions:
   UseDefaultSecretArns: !Equals [!Join ["", !Ref SecretArnPatterns], ""]
+  # kappaas-auth は開発だけ。本番に入れるときは、本番の Cognito のスタックを作ってからこの条件を外す
+  HasKappaasAuth: !Equals [!Ref Environment, dev]
 
 Resources:
   TrustAnchor:
@@ -199,6 +203,41 @@ Resources:
                       - noreply@kappa-as.com
                       - noreply@kawashima-kazuh.com
 
+  # kappaas-auth のサイドカー（aws_signing_helper）が引き受けるロール
+  KappaasAuthRole:
+    Type: AWS::IAM::Role
+    Condition: HasKappaasAuth
+    Properties:
+      RoleName: KappaasAuthDevRole
+      Description: !Sub Assumed by the kappaas-auth sidecar on the ${Environment} cluster via IAM Roles Anywhere
+      MaxSessionDuration: 3600
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Project
+          Value: kappaas
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: rolesanywhere.amazonaws.com
+            Action:
+              - sts:AssumeRole
+              - sts:TagSession
+              - sts:SetSourceIdentity
+            Condition:
+              # この環境のトラストアンカーで検証された、CN=kappaas-auth の証明書だけ
+              # （CN は services/kappaas-auth/base/aws-certificate.yaml の commonName と合わせる）
+              ArnEquals:
+                aws:SourceArn: !GetAtt TrustAnchor.TrustAnchorArn
+              StringEquals:
+                aws:PrincipalTag/x509Subject/CN: kappaas-auth
+      # 権限（User Pool の管理 API）は、User Pool と同じスタック（kappaas-auth リポジトリの cloudformation/cognito.yaml）の
+      # 管理ポリシーで決める。無いとこのスタックの更新は失敗するので、Cognito のスタックを先に作る
+      ManagedPolicyArns:
+        - !Sub arn:aws:iam::${AWS::AccountId}:policy/kappaas-auth-${Environment}-cognito-access
+
   Profile:
     Type: AWS::RolesAnywhere::Profile
     Properties:
@@ -207,6 +246,7 @@ Resources:
       RoleArns:
         - !GetAtt ExternalSecretsRole.Arn
         - !GetAtt KakeibonBackendRole.Arn
+        - !If [HasKappaasAuth, !GetAtt KappaasAuthRole.Arn, !Ref AWS::NoValue]
 
 Outputs:
   # charts/external-secrets/<env>/values.yaml の aws.* に書く
@@ -219,3 +259,7 @@ Outputs:
   # kakeibon-backend のサイドカーに渡す（docs/history/2026-11-iam-roles-anywhere.md の段階 2）
   KakeibonBackendRoleArn:
     Value: !GetAtt KakeibonBackendRole.Arn
+  # services/kappaas-auth/overlays/<env>/patches/aws-config-patch.yaml に書く
+  KappaasAuthRoleArn:
+    Condition: HasKappaasAuth
+    Value: !GetAtt KappaasAuthRole.Arn
