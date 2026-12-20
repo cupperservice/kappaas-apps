@@ -1,0 +1,12 @@
+# LAN 内のホスト名（Mac の /etc/hosts に MetalLB の IP で登録する）。管理用の入口で、インターネットには公開しない
+# パスワードを送るので HTTPS だけにする（Contour が TLS を終端。証明書は kappaas-auth-tls.yaml）
+apiVersion: projectcontour.io/v1
+kind: HTTPProxy
+metadata:
+  name: kappaas-auth
+  namespace: kappaas-auth
+spec:
+  virtualhost:
+    fqdn: kappaas-auth.local
+    tls:
+      secretName: kappaas-auth-tls
