@@ -85,7 +85,7 @@ curl https://kappaas-auth-dev.local/readyz                      # {"status":"rea
 
 ```bash
 # [Mac]
-POOL=<UserPoolId>; EMAIL=<メールアドレス>; NAME=<名前>
+POOL=<その環境の UserPoolId>; EMAIL=<メールアドレス>; NAME=<名前>
 read -rs "PW?パスワード（15文字以上）: "                            # zsh
 aws cognito-idp admin-create-user --region ap-northeast-1 --user-pool-id $POOL --username "$EMAIL" --message-action SUPPRESS \
   --user-attributes Name=email,Value="$EMAIL" Name=email_verified,Value=true Name=name,Value="$NAME"
@@ -96,11 +96,11 @@ unset PW
 
 ## ユーザーを招待する
 
-管理者はパスワードを決めない。ユーザーを作ると本人に 6 桁のコードがメールで届き（Cognito の標準送信なので英語のパスワード再設定メール）、本人がそのコードでパスワードを決めるとログインできる。宛先を間違えたら、そのユーザーをすぐ削除する。
+管理者はパスワードを決めない。ユーザーを作ると本人に 6 桁のコードがメールで届き（本番は SES から日本語の「確認コードのお知らせ」、開発は Cognito の標準送信で英語のパスワード再設定メール）、本人がそのコードでパスワードを決めるとログインできる。宛先を間違えたら、そのユーザーをすぐ削除する。
 
 ```bash
 # [Mac] 管理者: ログインして招待する（zsh）
-API=https://kappaas-auth-dev.local/v1
+API=https://kappaas-auth.local/v1        # 開発は https://kappaas-auth-dev.local/v1
 read -r "ADMIN?管理者のメールアドレス: "; read -rs "PW?管理者のパスワード: "; echo
 TOKEN=$(E="$ADMIN" P="$PW" jq -n '{email:env.E,password:env.P}' \
   | curl -sS $API/auth/login -H 'Content-Type: application/json' -d @- | jq -r .accessToken); unset PW
