@@ -5,8 +5,8 @@ metadata:
   name: kappaas-auth-config
   namespace: kappaas-auth
 data:
-  COGNITO_USER_POOL_ID: "REPLACE_WITH_USER_POOL_ID"
-  COGNITO_CLIENT_ID: "REPLACE_WITH_USER_POOL_CLIENT_ID"
+  COGNITO_USER_POOL_ID: "ap-northeast-1_u7X2RGdH2"
+  COGNITO_CLIENT_ID: "1jbbhvlslk40qkeaimsisjhtqe"
   # アクセストークンの iss。利用サービスはこの値と一致するかを検証する
   KAPPAAS_ISSUER: "https://kappaas-auth-dev.local"
   # 署名鍵を入れ替えるたびに変える
