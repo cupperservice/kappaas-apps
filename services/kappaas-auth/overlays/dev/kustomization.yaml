@@ -1,0 +1,16 @@
+# 開発クラスタ（altair）用。argocd-config/applications/overlays/dev の app-kappaas-auth が dev ブランチから同期する
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  # https://kappaas-auth-dev.local のサーバー証明書
+  - kappaas-auth-tls.yaml
+
+# patches/<base のパス>-patch.yaml
+patches:
+  - path: patches/aws-config-patch.yaml
+  - path: patches/configmap-patch.yaml
+  - path: patches/deployment-patch.yaml
+  - path: patches/external-secrets-patch.yaml
+  - path: patches/httpproxy-patch.yaml
