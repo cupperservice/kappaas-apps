@@ -7,4 +7,5 @@ metadata:
 data:
   NODE_ENV: "production"
   AWS_REGION: "ap-northeast-1"
-  SES_FROM_ADDRESS: "noreply@kawashima-kazuh.com"
+  SES_FROM_ADDRESS: "noreply@kappa-as.com"
+  SES_FROM_NAME: "kakeibon"
