@@ -1,8 +1,10 @@
-# 本番にはまだ入れない（本番の User Pool・公開方法が未定）。入れるときは services/kappaas-auth/overlays/prod を作り、
-# 他の app-*-patch.yaml と同じ形（path・targetRevision）に変える（docs/operations/kappaas-auth.md）
-$patch: delete
+# 本番は release ブランチの services/kappaas-auth/overlays/prod を同期する
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: app-kappaas-auth
   namespace: argocd
+spec:
+  source:
+    path: services/kappaas-auth/overlays/prod
+    targetRevision: release

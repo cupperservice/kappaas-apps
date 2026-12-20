@@ -40,7 +40,7 @@ services/weather-forecast/    業務アプリ weather-forecast（operations/weat
 ├── base/
 └── overlays/{prod,dev}/
 
-services/kappaas-auth/        認証サービス kappaas-auth（operations/kappaas-auth.md）。開発だけ
+services/kappaas-auth/        認証サービス kappaas-auth（operations/kappaas-auth.md）
 ├── base/
 └── overlays/dev/
 

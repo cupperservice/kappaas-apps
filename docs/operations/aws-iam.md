@@ -22,12 +22,12 @@ cert-manager の CA（ClusterIssuer k8s-ca、CN k8s-on-prem-ca）＝ IAM Roles A
 |---|---|---|---|
 | external-secrets コントローラー | `external-secrets` | `KappaasExternalSecretsRole` / `KappaasDevExternalSecretsRole` | Secrets Manager の読み取り（`aws/rolesanywhere.yaml` の `SecretArns`） |
 | kakeibon-backend | `kakeibon-backend` | `KakeibonBackendRole` / `KakeibonBackendDevRole` | その環境の DynamoDB テーブル・S3 バケット、SES の送信 |
-| kappaas-auth（本番は準備中） | `kappaas-auth` | `KappaasAuthRole` / `KappaasAuthDevRole` | その環境の Cognito User Pool の管理 API（kappaas-auth リポジトリの `cloudformation/cognito.yaml` の管理ポリシー） |
+| kappaas-auth | `kappaas-auth` | `KappaasAuthRole` / `KappaasAuthDevRole` | その環境の Cognito User Pool の管理 API（kappaas-auth リポジトリの `cloudformation/cognito.yaml` の管理ポリシー） |
 
 - トラストアンカー・ロール・プロファイルは CloudFormation のスタック（[aws/rolesanywhere.yaml](../../aws/rolesanywhere.yaml)、環境ごとに `kappaas-<env>-rolesanywhere`）で作る。作り方は [setup/06-gitops.md](../setup/06-gitops.md) の 4
 - ロールの信頼ポリシーは「その環境のトラストアンカー（`aws:SourceArn`）」かつ「証明書の CN」が条件。同じ CA の別の証明書では引き受けられない
 - サイドカーは Pod の中の `127.0.0.1:9911` で待ち受けるだけなので、資格情報は Pod の外に出ない。ネイティブサイドカー（`initContainers` に `restartPolicy: Always`）なので、サイドカーの startupProbe が通るまで本体が起動しない
-- ARN は環境ごとに `charts/external-secrets/<env>/values.yaml`（`aws.*`）・`services/kakeibon/overlays/<env>/patches/backend/aws-config-patch.yaml`・`services/kappaas-auth/overlays/dev/patches/aws-config-patch.yaml`
+- ARN は環境ごとに `charts/external-secrets/<env>/values.yaml`（`aws.*`）・`services/kakeibon/overlays/<env>/patches/backend/aws-config-patch.yaml`・`services/kappaas-auth/overlays/<env>/patches/aws-config-patch.yaml`
 - 証明書は cert-manager が自動で更新し、サイドカーは資格情報を更新するたびに証明書を読み直す
 
 ### 確認
