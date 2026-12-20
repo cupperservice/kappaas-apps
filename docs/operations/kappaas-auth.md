@@ -36,6 +36,19 @@ services/kappaas-auth/
   - Valkey が止まってもログインは止まらない。その間は Pod ごとに数え、戻ると共有を再開する（kappaas-auth のログに `[Valkey] unavailable` / `[Valkey] recovered` が出る）。`/readyz` には影響しない
   - 回数は永続化しないので、Valkey が再起動すると 0 に戻る
 
+## 公開方法
+
+インターネットには公開しない。各アプリの**サーバー側**から、クラスタ内の URL で呼ぶ（ブラウザから直接は呼ばない）。
+
+| 項目 | 本番 | 開発 |
+|---|---|---|
+| issuer（トークンの `iss`） | `https://auth.kappa-as.com`（識別名。DNS には登録しない） | `https://kappaas-auth-dev.local` |
+| LAN からの入口（管理用） | `https://kappaas-auth.local` | `https://kappaas-auth-dev.local` |
+| アプリから | クラスタ内の URL | ← |
+
+- 接続できるのは、Contour の Envoy と `networkpolicy.yaml` に書いたアプリだけ
+- 後からインターネットに公開しても issuer は変えない。変えると、全アプリの検証の設定を同時に変えることになる
+
 ## 初めて入れる
 
 上から順に行う。順番を変えると、スタックの更新が失敗するか、仮の鍵がクラスタに入る。
@@ -129,12 +142,35 @@ kubectl --context dev -n kappaas-auth rollout restart deploy/kappaas-auth
 
 1. kappaas-auth リポジトリの `cloudformation/cognito.yaml` にグループ（`<サービス>:<ロール>`）を足し、スタックを更新する
 2. `services/kappaas-auth/base/configmap.yaml` の `KAPPAAS_SERVICES` にサービス名を足す（カンマ区切り）
+3. `services/kappaas-auth/base/networkpolicy.yaml` の `from` に、そのアプリのサーバーの Namespace と Pod を足す
+4. アプリ側では、次のように使う
+   - 呼び出し先は `http://kappaas-auth.kappaas-auth.svc.cluster.local:8080/v1`、公開鍵は同じホストの `/.well-known/jwks.json`
+   - トークンの `iss`（上の issuer）と `aud`（サービス名）を検証する
+   - 利用者の IP を `X-Forwarded-For` の右端に入れる（レート制限に使う）
 
 ConfigMap・Secret は環境変数として渡しているので、変えた後は同期を待ってから Pod を再起動する（`kubectl -n kappaas-auth rollout restart deploy/kappaas-auth`）。
 
-## 本番に入れるとき
+## 本番に入れる
 
-1. 公開方法とホスト名（issuer になる）を決める。メールは SES から送る（Cognito の標準送信は 1 日 50 通まで・英語）
-2. 本番の Cognito のスタック（`Environment=prod`）を作り、鍵を入れる
-3. `aws/rolesanywhere.yaml` の `HasKappaasAuth` を外し、ロール名を環境ごとにする（`Mappings`）。本番の `SecretArns` に `kappaas-auth/prod/*` を足す
-4. `services/kappaas-auth/overlays/prod` を作り、`app-kappaas-auth-patch.yaml` の `$patch: delete` をやめる
+本番の Cognito・IAM を先に作ってから、マニフェストを入れる。**3 を 1・2 より先に行うと、本番の `kappaas-prod-rolesanywhere` の更新が失敗する**（Cognito のスタックの管理ポリシーを参照するため）。
+
+```bash
+# [Mac] 1. Cognito が SES（kakeibon と共用の kappa-as.com）から送れるようにする
+aws sesv2 create-email-identity-policy --region ap-northeast-1 --email-identity kappa-as.com --policy-name cognito-send \
+  --policy '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"email.cognito-idp.amazonaws.com"},"Action":["ses:SendEmail","ses:SendRawEmail"],"Resource":"arn:aws:ses:ap-northeast-1:391726422976:identity/kappa-as.com","Condition":{"StringEquals":{"aws:SourceAccount":"391726422976"}}}]}'
+
+# 2. Cognito のスタック（kappaas-auth リポジトリのルートで）
+aws cloudformation deploy --region ap-northeast-1 --stack-name kappaas-auth-prod \
+  --template-file cloudformation/cognito.yaml --capabilities CAPABILITY_NAMED_IAM \
+  --parameter-overrides Environment=prod PasswordMinimumLength=15 \
+    SesSourceArn=arn:aws:ses:ap-northeast-1:391726422976:identity/kappa-as.com \
+    "SesFromAddress=kappaas <noreply@kappa-as.com>"
+# 鍵を入れるコマンドを表示して実行する
+aws cloudformation describe-stacks --region ap-northeast-1 --stack-name kappaas-auth-prod \
+  --query 'Stacks[0].Outputs[?OutputKey==`SecretSetupCommands`].OutputValue' --output text
+```
+
+3. `kappaas-prod-rolesanywhere` スタックを更新する（[aws-iam.md](aws-iam.md)「スタックを更新する」。本番の external-secrets と kakeibon も使うスタックなので、変更セットを確認してから実行する）
+4. `services/kappaas-auth/overlays/prod` を作り（issuer は `https://auth.kappa-as.com`、LAN 内のホスト名は `kappaas-auth.local`）、`app-kappaas-auth-patch.yaml` の `$patch: delete` をやめる
+5. dev → main → release の順に PR をマージし、Mac の `/etc/hosts` の `192.168.3.120` の行に `kappaas-auth.local` を足す
+6. 最初の管理者を作る（上の「最初の管理者を作る」。User Pool は本番のもの）

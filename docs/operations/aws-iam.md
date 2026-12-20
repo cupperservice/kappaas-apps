@@ -22,7 +22,7 @@ cert-manager の CA（ClusterIssuer k8s-ca、CN k8s-on-prem-ca）＝ IAM Roles A
 |---|---|---|---|
 | external-secrets コントローラー | `external-secrets` | `KappaasExternalSecretsRole` / `KappaasDevExternalSecretsRole` | Secrets Manager の読み取り（`aws/rolesanywhere.yaml` の `SecretArns`） |
 | kakeibon-backend | `kakeibon-backend` | `KakeibonBackendRole` / `KakeibonBackendDevRole` | その環境の DynamoDB テーブル・S3 バケット、SES の送信 |
-| kappaas-auth（開発のみ） | `kappaas-auth` | なし / `KappaasAuthDevRole` | その環境の Cognito User Pool の管理 API（kappaas-auth リポジトリの `cloudformation/cognito.yaml` の管理ポリシー） |
+| kappaas-auth（本番は準備中） | `kappaas-auth` | `KappaasAuthRole` / `KappaasAuthDevRole` | その環境の Cognito User Pool の管理 API（kappaas-auth リポジトリの `cloudformation/cognito.yaml` の管理ポリシー） |
 
 - トラストアンカー・ロール・プロファイルは CloudFormation のスタック（[aws/rolesanywhere.yaml](../../aws/rolesanywhere.yaml)、環境ごとに `kappaas-<env>-rolesanywhere`）で作る。作り方は [setup/06-gitops.md](../setup/06-gitops.md) の 4
 - ロールの信頼ポリシーは「その環境のトラストアンカー（`aws:SourceArn`）」かつ「証明書の CN」が条件。同じ CA の別の証明書では引き受けられない
@@ -61,7 +61,7 @@ aws cloudformation deploy --region ap-northeast-1 --stack-name kappaas-<env>-rol
 
 - `SecretArnPatterns` を指定すると `SecretArns` の既定は使われない（必要なものをすべてカンマ区切りで書く）。普段はテンプレートの `Mappings` を変える
 - 本番のスタックの変更は、本番の external-secrets と kakeibon に影響する。差分を `aws cloudformation deploy --no-execute-changeset` と `describe-change-set` で確認してから実行する
-- 開発のスタックは Cognito のスタック `kappaas-auth-dev` の管理ポリシーを参照する。無いと更新が失敗するので、先に作る（[kappaas-auth.md](kappaas-auth.md)）
+- どちらのスタックも Cognito のスタック `kappaas-auth-<env>` の管理ポリシーを参照する。無いと更新が失敗するので、先に作る（[kappaas-auth.md](kappaas-auth.md)）
 
 ## AWS を使うものを新しく足す
 
