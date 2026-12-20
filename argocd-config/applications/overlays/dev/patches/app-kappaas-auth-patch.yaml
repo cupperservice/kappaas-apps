@@ -1,0 +1,10 @@
+# 開発は dev ブランチの services/kappaas-auth/overlays/dev を同期する
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: app-kappaas-auth
+  namespace: argocd
+spec:
+  source:
+    path: services/kappaas-auth/overlays/dev
+    targetRevision: dev

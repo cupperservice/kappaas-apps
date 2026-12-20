@@ -1,0 +1,10 @@
+# 本番は release ブランチの services/kappaas-auth/overlays/prod を同期する
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: app-kappaas-auth
+  namespace: argocd
+spec:
+  source:
+    path: services/kappaas-auth/overlays/prod
+    targetRevision: release

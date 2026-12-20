@@ -1,0 +1,13 @@
+# 本番の User Pool（スタック kappaas-auth-prod の Outputs）とトークンの設定（docs/operations/kappaas-auth.md）
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kappaas-auth-config
+  namespace: kappaas-auth
+data:
+  COGNITO_USER_POOL_ID: "ap-northeast-1_z6ksLfP2U"
+  COGNITO_CLIENT_ID: "46jb53p5lrmjknmrq7kcf4udnv"
+  # アクセストークンの iss。利用サービスはこの値と一致するかを検証する。識別名なので、この URL では公開していない
+  KAPPAAS_ISSUER: "https://auth.kappa-as.com"
+  # 署名鍵を入れ替えるたびに変える
+  KAPPAAS_SIGNING_KEY_ID: "prod-2026-12-key1"
