@@ -10,7 +10,7 @@ kappaas-auth は、業務アプリが共通で使う認証・ユーザー管理�
 ```
 services/kappaas-auth/
 ├── base/                          両環境で共通
-│   ├── external-secrets.yaml      SecretStore と ExternalSecret（GHCR の PAT、トークンの鍵）
+│   ├── external-secrets.yaml      SecretStore と ExternalSecret（GHCR の PAT、トークンの鍵、client secret）
 │   ├── configmap.yaml             発行先のサービス・プロキシの段数など
 │   ├── deployment.yaml            ポート 8080、liveness /health・readiness /readyz、AWS 認証のサイドカー
 │   ├── aws-certificate.yaml・aws-config.yaml   サイドカー用（aws-iam.md）
@@ -23,6 +23,7 @@ services/kappaas-auth/
 |---|---|
 | Cognito のスタック | `kappaas-auth-dev` |
 | トークンの鍵（Secrets Manager） | `kappaas-auth/dev/signing-key`・`kappaas-auth/dev/token-encryption-key` |
+| app client のシークレット（Secrets Manager） | `kappaas-auth/dev/cognito-client-secret`（Cognito のスタックが作って値も入れる） |
 | IAM ロール（サイドカー） | `KappaasAuthDevRole`（権限は Cognito のスタックの管理ポリシー `kappaas-auth-dev-cognito-access`） |
 | LAN 内の URL | `https://kappaas-auth-dev.local`（192.168.3.121） |
 | クラスタ内の URL | `http://kappaas-auth.kappaas-auth.svc.cluster.local:8080` |
@@ -41,7 +42,7 @@ services/kappaas-auth/
 # 1. Cognito（User Pool・グループ・鍵のシークレット・IAM ポリシー）
 aws cloudformation deploy --region ap-northeast-1 --stack-name kappaas-auth-dev \
   --template-file cloudformation/cognito.yaml --capabilities CAPABILITY_NAMED_IAM \
-  --parameter-overrides Environment=dev
+  --parameter-overrides Environment=dev PasswordMinimumLength=15
 
 # 2. 鍵を作って Secrets Manager に入れる（表示されたコマンドを実行する。鍵は画面に出ない）
 aws cloudformation describe-stacks --region ap-northeast-1 --stack-name kappaas-auth-dev \
@@ -68,7 +69,7 @@ curl https://kappaas-auth-dev.local/readyz                      # {"status":"rea
 ```bash
 # [Mac]
 POOL=<UserPoolId>; EMAIL=<メールアドレス>; NAME=<名前>
-read -rs "PW?パスワード（8文字以上）: "                            # zsh
+read -rs "PW?パスワード（15文字以上）: "                            # zsh
 aws cognito-idp admin-create-user --region ap-northeast-1 --user-pool-id $POOL --username "$EMAIL" --message-action SUPPRESS \
   --user-attributes Name=email,Value="$EMAIL" Name=email_verified,Value=true Name=name,Value="$NAME"
 aws cognito-idp admin-set-user-password --region ap-northeast-1 --user-pool-id $POOL --username "$EMAIL" --password "$PW" --permanent
@@ -80,6 +81,18 @@ unset PW
 
 1. kappaas-auth リポジトリの main にマージ → GitHub Actions が GHCR に push
 2. `services/kappaas-auth/base/deployment.yaml` の `image:` のタグを書き換え、feature ブランチ → dev への PR
+
+## app client を作り直すとき
+
+Cognito のスタックで app client が作り直されると（`GenerateSecret` を変えたときなど）、client ID とシークレットが変わり、全員が再ログインになる。反映が済むまでログインはできない。
+
+1. 新しい `UserPoolClientId` を `services/kappaas-auth/overlays/<env>/patches/configmap-patch.yaml` に書いて反映する
+2. ExternalSecret は `refreshPolicy: OnChange` なので、Secrets Manager の値が変わっただけでは読み直さない。読み直させてから Pod を再起動する
+
+```bash
+kubectl --context dev -n kappaas-auth annotate externalsecret kappaas-auth-secret force-sync=$(date +%s) --overwrite
+kubectl --context dev -n kappaas-auth rollout restart deploy/kappaas-auth
+```
 
 ## 利用するサービスを足す
 

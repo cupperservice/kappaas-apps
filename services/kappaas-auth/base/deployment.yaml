@@ -71,13 +71,13 @@ spec:
               mountPath: /opt/bin
       containers:
         - name: kappaas-auth
-          image: ghcr.io/cupperservice/kappaas-auth:sha-db43634
+          image: ghcr.io/cupperservice/kappaas-auth:sha-8de3606
           ports:
             - containerPort: 8080
           envFrom:
             - configMapRef:
                 name: kappaas-auth-config
-            # KAPPAAS_SIGNING_KEY・KAPPAAS_TOKEN_ENCRYPTION_KEY
+            # KAPPAAS_SIGNING_KEY・KAPPAAS_TOKEN_ENCRYPTION_KEY・COGNITO_CLIENT_SECRET
             - secretRef:
                 name: kappaas-auth-secret
           env:
