@@ -77,6 +77,33 @@ aws cognito-idp admin-add-user-to-group --region ap-northeast-1 --user-pool-id $
 unset PW
 ```
 
+## ユーザーを招待する
+
+管理者はパスワードを決めない。ユーザーを作ると本人に 6 桁のコードがメールで届き（Cognito の標準送信なので英語のパスワード再設定メール）、本人がそのコードでパスワードを決めるとログインできる。宛先を間違えたら、そのユーザーをすぐ削除する。
+
+```bash
+# [Mac] 管理者: ログインして招待する（zsh）
+API=https://kappaas-auth-dev.local/v1
+read -r "ADMIN?管理者のメールアドレス: "; read -rs "PW?管理者のパスワード: "; echo
+TOKEN=$(E="$ADMIN" P="$PW" jq -n '{email:env.E,password:env.P}' \
+  | curl -sS $API/auth/login -H 'Content-Type: application/json' -d @- | jq -r .accessToken); unset PW
+read -r "EMAIL?招待するメールアドレス: "; read -r "NAME?名前: "
+E="$EMAIL" N="$NAME" jq -n '{email:env.E,name:env.N,role:"user"}' \
+  | curl -sS $API/users -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d @- | jq .
+
+# 招待された人: 届いたコードでパスワードを決める（204 なら成功）
+read -r "CODE?メールのコード: "; read -rs "PW?新しいパスワード（15文字以上）: "; echo
+E="$EMAIL" C="$CODE" P="$PW" jq -n '{email:env.E,code:env.C,newPassword:env.P}' \
+  | curl -sS -o /dev/null -w '%{http_code}\n' $API/auth/password/reset -H 'Content-Type: application/json' -d @-
+
+# ログインできることを確認する（200 なら成功）
+E="$EMAIL" P="$PW" jq -n '{email:env.E,password:env.P}' \
+  | curl -sS -o /dev/null -w '%{http_code}\n' $API/auth/login -H 'Content-Type: application/json' -d @-; unset PW TOKEN
+```
+
+- コードの期限が切れたら、`POST /v1/auth/password/forgot`（本文は `email` だけ）で送り直す
+- 管理者はほかのユーザーのメールアドレスを変えられない。変えられるのは本人だけ（`PUT /v1/users/me/email`）
+
 ## イメージを更新する
 
 1. kappaas-auth リポジトリの main にマージ → GitHub Actions が GHCR に push

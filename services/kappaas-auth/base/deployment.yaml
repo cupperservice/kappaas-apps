@@ -71,7 +71,7 @@ spec:
               mountPath: /opt/bin
       containers:
         - name: kappaas-auth
-          image: ghcr.io/cupperservice/kappaas-auth:sha-8de3606
+          image: ghcr.io/cupperservice/kappaas-auth:sha-b29b85c
           ports:
             - containerPort: 8080
           envFrom:
