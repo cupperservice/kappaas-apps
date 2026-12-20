@@ -1,0 +1,24 @@
+# 開発の kappaas-auth（https://kappaas-auth-dev.local）のサーバー証明書。Contour が TLS を終端する（patches/httpproxy-patch.yaml）
+# クラスタの CA（k8s-ca）で発行するので、Mac で開発の k8s-ca を信頼していれば警告は出ない（docs/setup/06-gitops.md の 7）
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: kappaas-auth-tls
+  namespace: kappaas-auth
+spec:
+  commonName: kappaas-auth-dev.local
+  dnsNames:
+    - kappaas-auth-dev.local
+  secretName: kappaas-auth-tls
+  duration: 2160h
+  renewBefore: 360h
+  privateKey:
+    algorithm: RSA
+    size: 2048
+  usages:
+    - server auth
+    - digital signature
+    - key encipherment
+  issuerRef:
+    name: k8s-ca
+    kind: ClusterIssuer

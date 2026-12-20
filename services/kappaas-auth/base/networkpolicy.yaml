@@ -1,0 +1,24 @@
+# kappaas-auth に接続できる相手を絞る。インターネットには公開しない（docs/operations/kappaas-auth.md「公開方法」）
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kappaas-auth
+  namespace: kappaas-auth
+spec:
+  podSelector:
+    matchLabels:
+      app: kappaas-auth
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        # LAN からの入口（管理用）。Contour の Envoy
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: projectcontour
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/component: envoy
+        # 利用するアプリを足すときは、ここにその Namespace と Pod を書く
+      ports:
+        - protocol: TCP
+          port: 8080

@@ -1,0 +1,24 @@
+# 認証サービス kappaas-auth（マニフェストは services/kappaas-auth）
+# path・targetRevision は overlays/<env>/patches/app-kappaas-auth-patch.yaml で環境ごとに決める
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: app-kappaas-auth
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kappaas-auth
+  project: default
+  source:
+    repoURL: https://github.com/cupperservice/kappaas-apps.git
+    path: services/kappaas-auth/overlays/prod
+    targetRevision: main
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
