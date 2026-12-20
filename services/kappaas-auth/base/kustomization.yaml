@@ -7,6 +7,7 @@ resources:
   - deployment.yaml
   - service.yaml
   - httpproxy.yaml
+  - valkey.yaml
   # AWS の認証（Pod 内のサイドカー）用。docs/operations/aws-iam.md
   - aws-certificate.yaml
   - aws-config.yaml
