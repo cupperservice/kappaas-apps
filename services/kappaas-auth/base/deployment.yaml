@@ -4,7 +4,6 @@ metadata:
   name: kappaas-auth
   namespace: kappaas-auth
 spec:
-  # レート制限の回数は Pod ごとのメモリで数えるので、実質の上限は replicas 倍になる
   replicas: 2
   selector:
     matchLabels:
@@ -71,7 +70,7 @@ spec:
               mountPath: /opt/bin
       containers:
         - name: kappaas-auth
-          image: ghcr.io/cupperservice/kappaas-auth:sha-b29b85c
+          image: ghcr.io/cupperservice/kappaas-auth:sha-3642921
           ports:
             - containerPort: 8080
           envFrom:

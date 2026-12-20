@@ -1,0 +1,101 @@
+# レート制限の回数を kappaas-auth の Pod で共有する Valkey（docs/operations/kappaas-auth.md）
+# 止まっても kappaas-auth が Pod ごとの回数に切り替えるので、冗長化も永続化もしない
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: valkey
+  namespace: kappaas-auth
+spec:
+  replicas: 1
+  # 入れ替え中に 2 つ並ぶと、回数が分かれてしまう
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: valkey
+  template:
+    metadata:
+      labels:
+        app: valkey
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        # イメージの valkey ユーザー
+        runAsUser: 999
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: valkey
+          image: valkey/valkey:9.2.2-alpine
+          # パスワードは設定せず、接続元を下の NetworkPolicy で絞る
+          args:
+            - valkey-server
+            - --save
+            - ""
+            - --appendonly
+            - "no"
+            # 上限に達したら、期限の近い回数から消す
+            - --maxmemory
+            - 64mb
+            - --maxmemory-policy
+            - volatile-ttl
+            - --protected-mode
+            - "no"
+          ports:
+            - containerPort: 6379
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          livenessProbe:
+            exec:
+              command: ["valkey-cli", "ping"]
+            periodSeconds: 30
+            timeoutSeconds: 3
+          readinessProbe:
+            exec:
+              command: ["valkey-cli", "ping"]
+            periodSeconds: 10
+            timeoutSeconds: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: valkey
+  namespace: kappaas-auth
+spec:
+  selector:
+    app: valkey
+  type: ClusterIP
+  ports:
+    - port: 6379
+      targetPort: 6379
+---
+# kappaas-auth の Pod からだけ接続できるようにする
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: valkey
+  namespace: kappaas-auth
+spec:
+  podSelector:
+    matchLabels:
+      app: valkey
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: kappaas-auth
+      ports:
+        - protocol: TCP
+          port: 6379

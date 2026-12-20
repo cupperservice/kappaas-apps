@@ -11,3 +11,5 @@ data:
   KAPPAAS_SERVICES: "kakeibon"
   # レート制限で使うクライアントの IP を、Contour（Envoy）が X-Forwarded-For の右端に足した値から取る
   TRUSTED_PROXY_COUNT: "1"
+  # レート制限の回数を全 Pod で共有する（valkey.yaml）
+  VALKEY_URL: "redis://valkey.kappaas-auth.svc.cluster.local:6379"

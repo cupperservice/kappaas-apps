@@ -15,6 +15,7 @@ services/kappaas-auth/
 │   ├── deployment.yaml            ポート 8080、liveness /health・readiness /readyz、AWS 認証のサイドカー
 │   ├── aws-certificate.yaml・aws-config.yaml   サイドカー用（aws-iam.md）
 │   ├── service.yaml               ClusterIP 8080
+│   ├── valkey.yaml                レート制限の回数を共有する Valkey（Deployment・Service・NetworkPolicy）
 │   └── httpproxy.yaml             Contour の HTTPProxy（ホスト名は overlays）
 └── overlays/dev/                  開発の値（User Pool・issuer・鍵の取得元・ARN・ホスト名）、TLS 証明書、replicas 1
 ```
@@ -31,6 +32,9 @@ services/kappaas-auth/
 - 設定や鍵が足りない・仮の値のままだと、起動時にエラーで終了する（ログに原因が出る）
 - `/readyz` は Cognito への疎通を確認する。**AWS の認証が無いと Ready にならない**
 - レート制限のクライアント IP は `X-Forwarded-For` の右端から取る（`TRUSTED_PROXY_COUNT: "1"` は Contour の 1 段分）。クラスタ内から Contour を通さずに呼ぶアプリは、利用者の IP を `X-Forwarded-For` に入れないと、全員が同じ IP として数えられる
+- レート制限の回数は Valkey（`valkey.yaml`）に置き、全 Pod で共有する。接続できるのは kappaas-auth の Pod だけ（NetworkPolicy）
+  - Valkey が止まってもログインは止まらない。その間は Pod ごとに数え、戻ると共有を再開する（kappaas-auth のログに `[Valkey] unavailable` / `[Valkey] recovered` が出る）。`/readyz` には影響しない
+  - 回数は永続化しないので、Valkey が再起動すると 0 に戻る
 
 ## 初めて入れる
 
