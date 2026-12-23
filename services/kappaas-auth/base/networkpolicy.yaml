@@ -18,7 +18,13 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/component: envoy
-        # 利用するアプリを足すときは、ここにその Namespace と Pod を書く
+        # 利用するアプリ。足すときは、ここにその Namespace と Pod を書く
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: shakyo
+          podSelector:
+            matchLabels:
+              app: shakyo-backend
       ports:
         - protocol: TCP
           port: 8080

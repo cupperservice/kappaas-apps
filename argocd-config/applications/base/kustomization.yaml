@@ -4,4 +4,5 @@ kind: Kustomization
 resources:
   - app-kakeibon.yaml
   - app-kappaas-auth.yaml
+  - app-shakyo.yaml
   - app-weather-forecast.yaml

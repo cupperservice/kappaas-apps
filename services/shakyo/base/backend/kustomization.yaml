@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - configmap.yaml
+  - deployment.yaml
+  - service.yaml
+  # AWS の認証（Pod 内のサイドカー）用。docs/operations/aws-iam.md
+  - aws-certificate.yaml
+  - aws-config.yaml

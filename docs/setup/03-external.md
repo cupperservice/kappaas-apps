@@ -83,6 +83,7 @@ cloudflared tunnel create k8s-on-prem                 # ~/.cloudflared/<トン�
   4. cloudflared のログに新しい version の設定が出て、そのホスト名が含まれていることを確認する
   - values の `ingress` は記録として、ダッシュボードの内容と揃えておく
 - 今ダッシュボードにあるもの: kakeibon.kappa-as.com → `client.kakeibon.svc.cluster.local:3000`、weather-forecast.kappa-as.com → `weather-forecast.app-weather-forecast.svc.cluster.local:8080`
+- 追加する予定のもの: shakyo.kappa-as.com → `client.shakyo.svc.cluster.local:3000`（[operations/shakyo.md](../operations/shakyo.md)「本番」の 5）
 - 登録前に名前を引いた Mac は「存在しない」をしばらく覚えている。開けなければ `sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder`
 - credentials（`<トンネル ID>.json`）を Secrets Manager の `kappaas-apps/cloudflare/credentials` に入れる（下の表）。ExternalSecret が Secret `cloudflare-tunnel-credentials` の `credentials.json` にする
 - トンネルのトークンが必要なとき（今の構成では使わない）: `cloudflared tunnel token --cred-file ./credentials.json k8s-on-prem`（以前の README には `k0s-on-prem` とあったが、トンネル名は `k8s-on-prem`）
@@ -109,6 +110,15 @@ aws cloudformation deploy --region ap-northeast-1 --stack-name kakeibon-s3-dev \
 - 本番のバケットを作り直す場合、名前が変わるなら `aws/rolesanywhere.yaml`（`KakeibonBucketArns`）と `services/kakeibon/overlays/prod/patches/backend/configmap-patch.yaml` も変える
 - S3 のバケット名は全世界で一意。作れなかったときは名前を変え、上の 2 つのファイルも合わせる
 - 開発の `kakeibon-dev` テーブルには、本番を `kakeibon-prod` に移したときのデータの写しが入っている（[history/2026-11-kakeibon-dev-aws.md](../history/2026-11-kakeibon-dev-aws.md)）
+
+### shakyo のリソース
+
+テンプレートは shakyo リポジトリの `cloudformation/`。手順は [operations/shakyo.md](../operations/shakyo.md)「初めて入れる」。
+
+| リソース | 本番 | 開発 |
+|---|---|---|
+| DynamoDB（`cloudformation/dynamodb.yaml`） | `shakyo-prod`（スタック `shakyo-dynamodb-prod`） | `shakyo-dev`（スタック `shakyo-dynamodb-dev`） |
+| S3（`cloudformation/s3.yaml`） | `shakyo-data-bucket-prod`（スタック `shakyo-s3-prod`） | `shakyo-data-bucket-dev`（スタック `shakyo-s3-dev`） |
 
 ### Secrets Manager
 

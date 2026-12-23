@@ -1,0 +1,11 @@
+# 本番の S3 バケット・DynamoDB テーブル（shakyo リポジトリの cloudformation/）と kappaas-auth の issuer
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shakyo-backend-config
+  namespace: shakyo
+data:
+  S3_DATA_BUCKET_NAME: "shakyo-data-bucket-prod"
+  DYNAMODB_TABLE_NAME: "shakyo-prod"
+  # services/kappaas-auth/overlays/prod/patches/configmap-patch.yaml の KAPPAAS_ISSUER と同じ値
+  KAPPAAS_ISSUER: "https://auth.kappa-as.com"

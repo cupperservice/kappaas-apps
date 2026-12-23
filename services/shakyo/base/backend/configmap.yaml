@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shakyo-backend-config
+  namespace: shakyo
+# 環境ごとの値（S3 のバケット・DynamoDB のテーブル・kappaas-auth の issuer）は overlays/<env>/patches/backend/configmap-patch.yaml
+data:
+  NODE_ENV: "production"
+  AWS_REGION: "ap-northeast-1"
+  # kappaas-auth はインターネットに出ていないので、ログインなどは backend がクラスタ内の URL で呼ぶ（/v1 は付けない）
+  KAPPAAS_AUTH_URL: "http://kappaas-auth.kappaas-auth.svc.cluster.local:8080"
+  # 利用者の IP を X-Forwarded-For の右端から取る（kappaas-auth のレート制限に渡す）。
+  # 右端は Contour（Envoy）か cloudflared が足した利用者の IP で、client はヘッダーをそのまま backend に渡す
+  TRUSTED_PROXY_COUNT: "1"

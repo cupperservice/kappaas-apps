@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: "2010-09-09"
 # クラスタ用の IAM Roles Anywhere（トラストアンカー・ロール・プロファイル）。Environment で dev / prod を選ぶ。
 # スタックは環境ごとに分ける（kappaas-dev-rolesanywhere / kappaas-prod-rolesanywhere）。手順は docs/setup/06-gitops.md の 4、docs/operations/aws-iam.md。
-# ロールは利用者ごとに分ける（docs/operations/aws-iam.md）。external-secrets コントローラー用・kakeibon-backend 用・kappaas-auth 用。
+# ロールは利用者ごとに分ける（docs/operations/aws-iam.md）。external-secrets コントローラー用・kakeibon-backend 用・kappaas-auth 用・shakyo-backend 用。
 # Description は CloudFormation で日本語が「?」に化けるので英語で書く
 Description: IAM Roles Anywhere for a kappaas cluster - trust anchor, role and profile
 
@@ -44,6 +44,10 @@ Mappings:
       KakeibonObjectArns:
         - arn:aws:s3:::kakeibo-data-bucket-dev/*
       KappaasAuthRoleName: KappaasAuthDevRole
+      # shakyo-backend が使う DynamoDB テーブル・S3 バケット（shakyo リポジトリの cloudformation/、services/shakyo/overlays/dev と合わせる）
+      ShakyoBackendRoleName: ShakyoBackendDevRole
+      ShakyoTableArn: arn:aws:dynamodb:ap-northeast-1:391726422976:table/shakyo-dev
+      ShakyoBucketArn: arn:aws:s3:::shakyo-data-bucket-dev
     prod:
       Name: kappaas-prod
       ExternalSecretsRoleName: KappaasExternalSecretsRole
@@ -62,6 +66,10 @@ Mappings:
       KakeibonObjectArns:
         - arn:aws:s3:::kakeibo-data-bucket/*
       KappaasAuthRoleName: KappaasAuthRole
+      # shakyo-backend が使う DynamoDB テーブル・S3 バケット（shakyo リポジトリの cloudformation/、services/shakyo/overlays/prod と合わせる）
+      ShakyoBackendRoleName: ShakyoBackendRole
+      ShakyoTableArn: arn:aws:dynamodb:ap-northeast-1:391726422976:table/shakyo-prod
+      ShakyoBucketArn: arn:aws:s3:::shakyo-data-bucket-prod
 
 Conditions:
   UseDefaultSecretArns: !Equals [!Join ["", !Ref SecretArnPatterns], ""]
@@ -239,6 +247,67 @@ Resources:
       ManagedPolicyArns:
         - !Sub arn:aws:iam::${AWS::AccountId}:policy/kappaas-auth-${Environment}-cognito-access
 
+  # shakyo-backend のサイドカー（aws_signing_helper）が引き受けるロール
+  ShakyoBackendRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !FindInMap [EnvironmentMap, !Ref Environment, ShakyoBackendRoleName]
+      Description: !Sub Assumed by the shakyo-backend sidecar on the ${Environment} cluster via IAM Roles Anywhere
+      MaxSessionDuration: 3600
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Project
+          Value: kappaas
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: rolesanywhere.amazonaws.com
+            Action:
+              - sts:AssumeRole
+              - sts:TagSession
+              - sts:SetSourceIdentity
+            Condition:
+              # この環境のトラストアンカーで検証された、CN=shakyo-backend の証明書だけ
+              # （CN は services/shakyo/base/backend/aws-certificate.yaml の commonName と合わせる）
+              ArnEquals:
+                aws:SourceArn: !GetAtt TrustAnchor.TrustAnchorArn
+              StringEquals:
+                aws:PrincipalTag/x509Subject/CN: shakyo-backend
+      Policies:
+        - PolicyName: ShakyoBackend
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # shakyo の backend が使う操作だけ（Query・GetItem・PutItem・DeleteItem、/readyz の DescribeTable）。GSI はない
+              - Sid: DynamoDB
+                Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:DeleteItem
+                  - dynamodb:Query
+                  - dynamodb:DescribeTable
+                Resource: !FindInMap [EnvironmentMap, !Ref Environment, ShakyoTableArn]
+              # 筆跡と画像の読み書き・削除（DeleteObjects は s3:DeleteObject の権限で動く）
+              - Sid: S3Object
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                Resource: !Sub
+                  - ${BucketArn}/*
+                  - BucketArn: !FindInMap [EnvironmentMap, !Ref Environment, ShakyoBucketArn]
+              # 無いキーを GetObject したとき、NoSuchKey（404）を返してもらうため（無いと 403 になる）
+              - Sid: S3Bucket
+                Effect: Allow
+                Action:
+                  - s3:ListBucket
+                Resource: !FindInMap [EnvironmentMap, !Ref Environment, ShakyoBucketArn]
+
   Profile:
     Type: AWS::RolesAnywhere::Profile
     Properties:
@@ -248,6 +317,7 @@ Resources:
         - !GetAtt ExternalSecretsRole.Arn
         - !GetAtt KakeibonBackendRole.Arn
         - !GetAtt KappaasAuthRole.Arn
+        - !GetAtt ShakyoBackendRole.Arn
 
 Outputs:
   # charts/external-secrets/<env>/values.yaml の aws.* に書く
@@ -263,3 +333,6 @@ Outputs:
   # services/kappaas-auth/overlays/<env>/patches/aws-config-patch.yaml に書く
   KappaasAuthRoleArn:
     Value: !GetAtt KappaasAuthRole.Arn
+  # services/shakyo/overlays/<env>/patches/backend/aws-config-patch.yaml に書く（名前は決まっているので、先に書いてある）
+  ShakyoBackendRoleArn:
+    Value: !GetAtt ShakyoBackendRole.Arn

@@ -12,9 +12,13 @@ cert-manager の CA（ClusterIssuer k8s-ca、CN k8s-on-prem-ca）＝ IAM Roles A
    │    ├─ aws-credential-helper（ネイティブサイドカー、aws_signing_helper serve、127.0.0.1:9911）
    │    │    証明書 CN=external-secrets → KappaasExternalSecretsRole（開発 KappaasDevExternalSecretsRole）
    │    └─ external-secrets … AWS_EC2_METADATA_SERVICE_ENDPOINT=http://127.0.0.1:9911
-   └─ kakeibon-backend の Pod
+   ├─ kakeibon-backend の Pod
+   │    ├─ aws-credential-helper（同上）
+   │    │    証明書 CN=kakeibon-backend → KakeibonBackendRole（開発 KakeibonBackendDevRole）
+   │    └─ backend … AWS_EC2_METADATA_SERVICE_ENDPOINT=http://127.0.0.1:9911
+   └─ shakyo-backend の Pod
         ├─ aws-credential-helper（同上）
-        │    証明書 CN=kakeibon-backend → KakeibonBackendRole（開発 KakeibonBackendDevRole）
+        │    証明書 CN=shakyo-backend → ShakyoBackendRole（開発 ShakyoBackendDevRole）
         └─ backend … AWS_EC2_METADATA_SERVICE_ENDPOINT=http://127.0.0.1:9911
 ```
 
@@ -22,12 +26,13 @@ cert-manager の CA（ClusterIssuer k8s-ca、CN k8s-on-prem-ca）＝ IAM Roles A
 |---|---|---|---|
 | external-secrets コントローラー | `external-secrets` | `KappaasExternalSecretsRole` / `KappaasDevExternalSecretsRole` | Secrets Manager の読み取り（`aws/rolesanywhere.yaml` の `SecretArns`） |
 | kakeibon-backend | `kakeibon-backend` | `KakeibonBackendRole` / `KakeibonBackendDevRole` | その環境の DynamoDB テーブル・S3 バケット、SES の送信 |
+| shakyo-backend | `shakyo-backend` | `ShakyoBackendRole` / `ShakyoBackendDevRole` | その環境の DynamoDB テーブル・S3 バケット（shakyo リポジトリの `cloudformation/`） |
 | kappaas-auth | `kappaas-auth` | `KappaasAuthRole` / `KappaasAuthDevRole` | その環境の Cognito User Pool の管理 API（kappaas-auth リポジトリの `cloudformation/cognito.yaml` の管理ポリシー） |
 
 - トラストアンカー・ロール・プロファイルは CloudFormation のスタック（[aws/rolesanywhere.yaml](../../aws/rolesanywhere.yaml)、環境ごとに `kappaas-<env>-rolesanywhere`）で作る。作り方は [setup/06-gitops.md](../setup/06-gitops.md) の 4
 - ロールの信頼ポリシーは「その環境のトラストアンカー（`aws:SourceArn`）」かつ「証明書の CN」が条件。同じ CA の別の証明書では引き受けられない
 - サイドカーは Pod の中の `127.0.0.1:9911` で待ち受けるだけなので、資格情報は Pod の外に出ない。ネイティブサイドカー（`initContainers` に `restartPolicy: Always`）なので、サイドカーの startupProbe が通るまで本体が起動しない
-- ARN は環境ごとに `charts/external-secrets/<env>/values.yaml`（`aws.*`）・`services/kakeibon/overlays/<env>/patches/backend/aws-config-patch.yaml`・`services/kappaas-auth/overlays/<env>/patches/aws-config-patch.yaml`
+- ARN は環境ごとに `charts/external-secrets/<env>/values.yaml`（`aws.*`）・`services/kakeibon/overlays/<env>/patches/backend/aws-config-patch.yaml`・`services/kappaas-auth/overlays/<env>/patches/aws-config-patch.yaml`・`services/shakyo/overlays/<env>/patches/backend/aws-config-patch.yaml`
 - 証明書は cert-manager が自動で更新し、サイドカーは資格情報を更新するたびに証明書を読み直す
 
 ### 確認
@@ -60,7 +65,7 @@ aws cloudformation deploy --region ap-northeast-1 --stack-name kappaas-<env>-rol
 ```
 
 - `SecretArnPatterns` を指定すると `SecretArns` の既定は使われない（必要なものをすべてカンマ区切りで書く）。普段はテンプレートの `Mappings` を変える
-- 本番のスタックの変更は、本番の external-secrets と kakeibon に影響する。差分を `aws cloudformation deploy --no-execute-changeset` と `describe-change-set` で確認してから実行する
+- 本番のスタックの変更は、本番の external-secrets・kakeibon・kappaas-auth・shakyo に影響する。差分を `aws cloudformation deploy --no-execute-changeset` と `describe-change-set` で確認してから実行する
 - どちらのスタックも Cognito のスタック `kappaas-auth-<env>` の管理ポリシーを参照する。無いと更新が失敗するので、先に作る（[kappaas-auth.md](kappaas-auth.md)）
 
 ## AWS を使うものを新しく足す
