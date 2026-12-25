@@ -23,6 +23,7 @@
 | [operations/weather-forecast.md](operations/weather-forecast.md) | 業務アプリ weather-forecast の構成・イメージの更新 |
 | [operations/shakyo.md](operations/shakyo.md) | 業務アプリ shakyo の構成・初めて入れる手順・利用者の追加・イメージの更新 |
 | [operations/kappaas-auth.md](operations/kappaas-auth.md) | 認証サービス kappaas-auth の構成・初めて入れる手順・最初の管理者 |
+| [operations/kappaas-blob.md](operations/kappaas-blob.md) | blob サービス kappaas-blob（S3 のオブジェクト保管）の構成・認証・初めて入れる手順・利用するサービスを足すとき |
 | [operations/aws-iam.md](operations/aws-iam.md) | IAM Roles Anywhere の仕組み・シークレットの追加・スタックの更新 |
 | [operations/monitoring.md](operations/monitoring.md) | Prometheus・Grafana の構成・ログイン・保持期間・データの置き場所（ノード固定）・ディスク逼迫 |
 | [operations/nodes.md](operations/nodes.md) | ノードの再起動・本番の全台停止と起動・altair の停止と起動・kubelet の設定・CP の故障・SMC による強制減速 |
