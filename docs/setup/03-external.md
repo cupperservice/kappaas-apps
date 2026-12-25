@@ -118,7 +118,6 @@ aws cloudformation deploy --region ap-northeast-1 --stack-name kakeibon-s3-dev \
 | リソース | 本番 | 開発 |
 |---|---|---|
 | DynamoDB（`cloudformation/dynamodb.yaml`） | `shakyo-prod`（スタック `shakyo-dynamodb-prod`） | `shakyo-dev`（スタック `shakyo-dynamodb-dev`） |
-| S3（`cloudformation/s3.yaml`） | `shakyo-data-bucket-prod`（スタック `shakyo-s3-prod`） | `shakyo-data-bucket-dev`（スタック `shakyo-s3-dev`） |
 
 ### Secrets Manager
 

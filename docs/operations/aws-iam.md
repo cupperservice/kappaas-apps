@@ -26,7 +26,7 @@ cert-manager の CA（ClusterIssuer k8s-ca、CN k8s-on-prem-ca）＝ IAM Roles A
 |---|---|---|---|
 | external-secrets コントローラー | `external-secrets` | `KappaasExternalSecretsRole` / `KappaasDevExternalSecretsRole` | Secrets Manager の読み取り（`aws/rolesanywhere.yaml` の `SecretArns`） |
 | kakeibon-backend | `kakeibon-backend` | `KakeibonBackendRole` / `KakeibonBackendDevRole` | その環境の DynamoDB テーブル・S3 バケット、SES の送信 |
-| shakyo-backend | `shakyo-backend` | `ShakyoBackendRole` / `ShakyoBackendDevRole` | その環境の DynamoDB テーブル・S3 バケット（shakyo リポジトリの `cloudformation/`） |
+| shakyo-backend | `shakyo-backend` | `ShakyoBackendRole` / `ShakyoBackendDevRole` | その環境の DynamoDB テーブル（shakyo リポジトリの `cloudformation/`）。筆跡と画像は kappaas-blob |
 | kappaas-auth | `kappaas-auth` | `KappaasAuthRole` / `KappaasAuthDevRole` | その環境の Cognito User Pool の管理 API（kappaas-auth リポジトリの `cloudformation/cognito.yaml` の管理ポリシー） |
 | kappaas-blob（開発のみ） | `kappaas-blob` | なし / `KappaasBlobDevRole` | その環境のバケットの読み書き（kappaas-blob リポジトリの `cloudformation/s3.yaml` の管理ポリシー） |
 

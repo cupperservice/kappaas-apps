@@ -1,7 +1,7 @@
 # 業務アプリ shakyo（services/shakyo）
 
 shakyo（iPad で英文を手書きで写すアプリ）のマニフェストは `services/shakyo/` にあり、Argo CD の `app-shakyo` が Namespace `shakyo` に同期する。
-アプリのソース、イメージのビルド、AWS のテーブルとバケットのテンプレート（`cloudformation/`）は shakyo リポジトリにある。GitHub Actions は GHCR に push するだけで、マニフェストは更新しない。
+アプリのソース、イメージのビルド、AWS のテーブルのテンプレート（`cloudformation/`）は shakyo リポジトリにある。筆跡と画像は kappaas-blob（[kappaas-blob.md](kappaas-blob.md)）に置く。GitHub Actions は GHCR に push するだけで、マニフェストは更新しない。
 
 ## 構成
 
@@ -10,12 +10,12 @@ services/shakyo/
 ├── base/                         両環境で共通
 │   ├── kustomization.yaml
 │   ├── external-secrets.yaml     SecretStore と ExternalSecret（GHCR の PAT だけ）
-│   ├── backend/                  ConfigMap・Deployment・Service、AWS 認証のサイドカー用（aws-certificate.yaml・aws-config.yaml）
+│   ├── backend/                  ConfigMap・ServiceAccount・Deployment・Service、AWS 認証のサイドカー用（aws-certificate.yaml・aws-config.yaml）
 │   └── client/                   ConfigMap・Deployment・HTTPProxy・Service
 └── overlays/
     ├── prod/patches/             本番の値
     │   ├── backend/aws-config-patch.yaml   IAM Roles Anywhere の ARN
-    │   ├── backend/configmap-patch.yaml    S3 バケット・DynamoDB テーブル・kappaas-auth の issuer
+    │   ├── backend/configmap-patch.yaml    DynamoDB テーブル・kappaas-auth の issuer
     │   └── client/httpproxy-patch.yaml     LAN 内のホスト名
     └── dev/                      開発の値（上と同じものに加えて、replicas 1 の deployment-patch と TLS 証明書）
 ```
@@ -24,11 +24,12 @@ services/shakyo/
 - Namespace は Application の `CreateNamespace=true` で作られる
 - ログインは kappaas-auth を使う。kappaas-auth はインターネットに出ていないため、ブラウザからは呼ばず、shakyo-backend がクラスタ内の URL で呼ぶ。kappaas-auth の `KAPPAAS_SERVICES` と `networkpolicy.yaml` に shakyo を登録してある
 - 使えるのは、kappaas-auth のロール `shakyo:user`（Cognito のグループ）を持つ利用者だけ
+- 筆跡と画像は kappaas-blob に置く。shakyo-backend は専用の ServiceAccount `shakyo-backend` で動き、`audience: kappaas-blob` の projected token（10 分で入れ替わる）を `/var/run/secrets/kappaas-blob/token` にマウントして送る。kappaas-blob の `BLOB_CLIENTS` と `networkpolicy.yaml` に shakyo-backend を登録してある
 
 | 項目 | 本番 | 開発 |
 |---|---|---|
 | DynamoDB | `shakyo-prod`（スタック `shakyo-dynamodb-prod`） | `shakyo-dev`（スタック `shakyo-dynamodb-dev`） |
-| S3 | `shakyo-data-bucket-prod`（スタック `shakyo-s3-prod`） | `shakyo-data-bucket-dev`（スタック `shakyo-s3-dev`） |
+| 筆跡と画像 | kappaas-blob（**まだ本番に無い。shakyo より先に入れる**） | kappaas-blob（`kappaas-blob-dev-391726422976` の `shakyo/` の下） |
 | IAM ロール（サイドカー） | `ShakyoBackendRole` | `ShakyoBackendDevRole` |
 | kappaas-auth の issuer | `https://auth.kappa-as.com` | `https://kappaas-auth-dev.local` |
 | LAN 内のホスト名 | `http://shakyo.local`（192.168.3.120） | `https://shakyo-dev.local`（192.168.3.121。HTTP は HTTPS にリダイレクト。証明書は k8s-ca で発行した `overlays/dev/shakyo-client-tls.yaml`） |
@@ -36,8 +37,8 @@ services/shakyo/
 | replicas | 2 | 1 |
 | 同期するもの | `release` の `overlays/prod` | `dev` の `overlays/dev` |
 
-- shakyo-backend は Pod 内のサイドカー（aws_signing_helper）で IAM ロールを引き受けて、DynamoDB と S3 を使う（[aws-iam.md](aws-iam.md)）
-- 一覧のサムネイルは S3 のプリサインド URL（15 分）で、ブラウザが S3 から直接読む
+- shakyo-backend は Pod 内のサイドカー（aws_signing_helper）で IAM ロールを引き受けて、DynamoDB を使う（[aws-iam.md](aws-iam.md)）
+- 一覧のサムネイルは kappaas-blob が発行する S3 のプリサインド URL（15 分）で、ブラウザが S3 から直接読む
 - backend の `/readyz` は DynamoDB に接続できるかを確かめ、client の `/readyz` は backend の `/health` を呼ぶ。**AWS の認証が無いと、両方とも Ready にならない**
 - 利用者の IP は `X-Forwarded-For` の右端から取る（`TRUSTED_PROXY_COUNT: "1"`）。右端の値は Contour（Envoy）か cloudflared が足す。client はヘッダーをそのまま backend に渡す。backend はこの IP を kappaas-auth に渡し、kappaas-auth はそれをレート制限に使う
 
@@ -47,13 +48,11 @@ services/shakyo/
 
 ### 開発
 
-1. **[Mac]** shakyo リポジトリのルートで、テーブルとバケットを作る（shakyo の `docs/deploy.md`）
+1. **[Mac]** shakyo リポジトリのルートで、テーブルを作る（shakyo の `docs/deploy.md`）。筆跡と画像の置き場所は kappaas-blob なので、バケットは作らない（kappaas-blob が開発で動いていること）
 
 ```bash
 aws cloudformation deploy --region ap-northeast-1 --stack-name shakyo-dynamodb-dev \
   --template-file cloudformation/dynamodb.yaml --parameter-overrides Environment=dev
-aws cloudformation deploy --region ap-northeast-1 --stack-name shakyo-s3-dev \
-  --template-file cloudformation/s3.yaml --parameter-overrides Environment=dev
 ```
 
 2. kappaas-auth リポジトリで `cloudformation/cognito.yaml` にグループ `shakyo:user` を足し、`kappaas-auth-dev` スタックを更新する（[kappaas-auth.md](kappaas-auth.md)「初めて入れる（開発）」の 1 のコマンド）
@@ -78,13 +77,14 @@ curl https://shakyo-dev.local/readyz                       # {"status":"ok"}
 
 開発で確かめた後に行う。
 
-1. 開発の 1 を `Environment=prod`（スタック `shakyo-dynamodb-prod`・`shakyo-s3-prod`）で行う
-2. `kappaas-auth-prod` スタックを更新する（[kappaas-auth.md](kappaas-auth.md)「本番に入れる」の 2 のコマンド。SES のパラメーターも同じものを渡す）
-3. `kappaas-prod-rolesanywhere` スタックを更新し、`ShakyoBackendRole` を作る。本番の external-secrets・kakeibon・kappaas-auth も使うスタックなので、変更セットを確かめてから実行する
-4. dev → main → release の順に PR をマージし、同期が済んだら `kubectl --context prod -n kappaas-auth rollout restart deploy/kappaas-auth`
-5. Cloudflare のダッシュボードで、`shakyo.kappa-as.com` を `client.shakyo.svc.cluster.local:3000`（Type `HTTP`）に向ける（[setup/03-external.md](../setup/03-external.md)「Cloudflare Tunnel」）
-6. LAN 内で開くなら、`shakyo.local` を 192.168.3.120 に向ける
-7. 本番の利用者にロールを付ける
+1. kappaas-blob を本番に入れる（[kappaas-blob.md](kappaas-blob.md)「本番に入れる」）。shakyo は筆跡と画像を kappaas-blob に置くので、無いと保存も一覧もできない
+2. 開発の 1 を `Environment=prod`（スタック `shakyo-dynamodb-prod`）で行う
+3. `kappaas-auth-prod` スタックを更新する（[kappaas-auth.md](kappaas-auth.md)「本番に入れる」の 2 のコマンド。SES のパラメーターも同じものを渡す）
+4. `kappaas-prod-rolesanywhere` スタックを更新し、`ShakyoBackendRole` を作る。本番の external-secrets・kakeibon・kappaas-auth も使うスタックなので、変更セットを確かめてから実行する
+5. dev → main → release の順に PR をマージし、同期が済んだら `kubectl --context prod -n kappaas-auth rollout restart deploy/kappaas-auth`
+6. Cloudflare のダッシュボードで、`shakyo.kappa-as.com` を `client.shakyo.svc.cluster.local:3000`（Type `HTTP`）に向ける（[setup/03-external.md](../setup/03-external.md)「Cloudflare Tunnel」）
+7. LAN 内で開くなら、`shakyo.local` を 192.168.3.120 に向ける
+8. 本番の利用者にロールを付ける
 
 ## 利用者を足す
 
@@ -110,5 +110,6 @@ curl -sS -X PUT "$API/users/$ID/roles/shakyo" -H "Authorization: Bearer $TOKEN" 
 
 ## 環境ごとの値を変える
 
-- テーブル・バケット・issuer・ホスト名は `overlays/<env>/patches/` で変える
-- テーブルやバケットを変えるときは、`aws/rolesanywhere.yaml` の `ShakyoTableArn`・`ShakyoBucketArn` も変えて、スタックを更新する（権限が無いと Ready にならない）
+- テーブル・issuer・ホスト名は `overlays/<env>/patches/` で変える
+- テーブルを変えるときは、`aws/rolesanywhere.yaml` の `ShakyoTableArn` も変えて、スタックを更新する（権限が無いと Ready にならない）
+- ServiceAccount の名前（`shakyo-backend`）を変えると、kappaas-blob の `BLOB_CLIENTS` と合わなくなり、保存も一覧もできなくなる（403）

@@ -44,10 +44,9 @@ Mappings:
       KakeibonObjectArns:
         - arn:aws:s3:::kakeibo-data-bucket-dev/*
       KappaasAuthRoleName: KappaasAuthDevRole
-      # shakyo-backend が使う DynamoDB テーブル・S3 バケット（shakyo リポジトリの cloudformation/、services/shakyo/overlays/dev と合わせる）
+      # shakyo-backend が使う DynamoDB テーブル（shakyo リポジトリの cloudformation/、services/shakyo/overlays/dev と合わせる）。筆跡と画像は kappaas-blob に置く
       ShakyoBackendRoleName: ShakyoBackendDevRole
       ShakyoTableArn: arn:aws:dynamodb:ap-northeast-1:391726422976:table/shakyo-dev
-      ShakyoBucketArn: arn:aws:s3:::shakyo-data-bucket-dev
     prod:
       Name: kappaas-prod
       ExternalSecretsRoleName: KappaasExternalSecretsRole
@@ -66,10 +65,9 @@ Mappings:
       KakeibonObjectArns:
         - arn:aws:s3:::kakeibo-data-bucket/*
       KappaasAuthRoleName: KappaasAuthRole
-      # shakyo-backend が使う DynamoDB テーブル・S3 バケット（shakyo リポジトリの cloudformation/、services/shakyo/overlays/prod と合わせる）
+      # shakyo-backend が使う DynamoDB テーブル（shakyo リポジトリの cloudformation/、services/shakyo/overlays/prod と合わせる）。筆跡と画像は kappaas-blob に置く
       ShakyoBackendRoleName: ShakyoBackendRole
       ShakyoTableArn: arn:aws:dynamodb:ap-northeast-1:391726422976:table/shakyo-prod
-      ShakyoBucketArn: arn:aws:s3:::shakyo-data-bucket-prod
 
 
 Conditions:
@@ -295,22 +293,6 @@ Resources:
                   - dynamodb:Query
                   - dynamodb:DescribeTable
                 Resource: !FindInMap [EnvironmentMap, !Ref Environment, ShakyoTableArn]
-              # 筆跡と画像の読み書き・削除（DeleteObjects は s3:DeleteObject の権限で動く）
-              - Sid: S3Object
-                Effect: Allow
-                Action:
-                  - s3:GetObject
-                  - s3:PutObject
-                  - s3:DeleteObject
-                Resource: !Sub
-                  - ${BucketArn}/*
-                  - BucketArn: !FindInMap [EnvironmentMap, !Ref Environment, ShakyoBucketArn]
-              # 無いキーを GetObject したとき、NoSuchKey（404）を返してもらうため（無いと 403 になる）
-              - Sid: S3Bucket
-                Effect: Allow
-                Action:
-                  - s3:ListBucket
-                Resource: !FindInMap [EnvironmentMap, !Ref Environment, ShakyoBucketArn]
 
   # kappaas-blob のサイドカー（aws_signing_helper）が引き受けるロール
   KappaasBlobRole:

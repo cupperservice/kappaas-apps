@@ -1,11 +1,10 @@
-# 開発の S3 バケット・DynamoDB テーブル（shakyo リポジトリの cloudformation/）と kappaas-auth の issuer
+# 開発の DynamoDB テーブル（shakyo リポジトリの cloudformation/）と kappaas-auth の issuer。筆跡と画像は kappaas-blob に置く
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: shakyo-backend-config
   namespace: shakyo
 data:
-  S3_DATA_BUCKET_NAME: "shakyo-data-bucket-dev"
   DYNAMODB_TABLE_NAME: "shakyo-dev"
   # services/kappaas-auth/overlays/dev/patches/configmap-patch.yaml の KAPPAAS_ISSUER と同じ値
   KAPPAAS_ISSUER: "https://kappaas-auth-dev.local"

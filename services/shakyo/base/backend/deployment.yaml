@@ -13,6 +13,8 @@ spec:
       labels:
         app: shakyo-backend
     spec:
+      # kappaas-blob に shakyo として認められる SA（serviceaccount.yaml）
+      serviceAccountName: shakyo-backend
       imagePullSecrets:
         - name: shakyo-ghcr-secret
       # AWS の資格情報は Pod 内のサイドカー（aws_signing_helper serve、127.0.0.1:9911）から取る（docs/operations/aws-iam.md）
@@ -71,7 +73,7 @@ spec:
       containers:
         - name: backend
           # タグは shakyo リポジトリの backend/ のツリーハッシュ（docs/operations/shakyo.md「イメージを更新する」）
-          image: ghcr.io/cupperservice/shakyo-backend:a14a4e669cdeac034f80683d4405413fdb27279b
+          image: ghcr.io/cupperservice/shakyo-backend:eeadec517d51c8fe467e762ad7a158fb53ccf629
           ports:
             - containerPort: 8080
           envFrom:
@@ -83,6 +85,11 @@ spec:
               value: "http://127.0.0.1:9911"
             - name: AWS_EC2_METADATA_SERVICE_ENDPOINT_MODE
               value: "IPv4"
+          volumeMounts:
+            # kappaas-blob に送る token。backend はリクエストのたびにこのファイルを読む（configmap.yaml の KAPPAAS_BLOB_TOKEN_PATH）
+            - name: kappaas-blob-token
+              mountPath: /var/run/secrets/kappaas-blob
+              readOnly: true
           resources:
             requests:
               cpu: "256m"
@@ -111,3 +118,12 @@ spec:
             secretName: shakyo-backend-aws-cert
         - name: bin
           emptyDir: {}
+        # kappaas-blob 宛ての ServiceAccount token。audience を kappaas-blob にし、他の用途のトークンと分ける。
+        # kubelet が期限（expirationSeconds）の 8 割を過ぎる前に入れ替える。漏れたときに使える時間を短くするため 10 分（最小値）にする
+        - name: kappaas-blob-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: kappaas-blob
+                  expirationSeconds: 600
+                  path: token
