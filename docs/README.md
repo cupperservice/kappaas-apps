@@ -6,7 +6,7 @@
 |---|---|
 | [setup/01-overview.md](setup/01-overview.md) | 全体像と前提: 構成・IP・バージョン・外部サービス・Mac に必要なもの |
 | [setup/02-node.md](setup/02-node.md) | ノードの準備（4 台共通）: Ubuntu・固定 IP・SSH / sudo・swap・sysctl・containerd・kubeadm |
-| [setup/03-external.md](setup/03-external.md) | 外部サービス: GitHub（OAuth App・PAT）・Cloudflare Tunnel・AWS（kakeibon のリソース・Secrets Manager） |
+| [setup/03-external.md](setup/03-external.md) | 外部サービス: GitHub（OAuth App・PAT）・Cloudflare Tunnel・AWS（kakeibon・shakyo のリソース・Secrets Manager） |
 | [setup/04-prod-cluster.md](setup/04-prod-cluster.md) | 本番クラスタ: kube-vip・kubeadm init・CP の join・Cilium・MetalLB・Contour |
 | [setup/05-dev-cluster.md](setup/05-dev-cluster.md) | 開発クラスタ: altair の kubeadm init・kubeconfig・Cilium・MetalLB・Contour |
 | [setup/06-gitops.md](setup/06-gitops.md) | Argo CD と AWS の認証: helm install・root-app・IAM Roles Anywhere・SecretStore・Mac の設定 |
@@ -21,6 +21,7 @@
 | [operations/argocd.md](operations/argocd.md) | Argo CD の更新・戻し方・サーバー証明書・クラスタの CA |
 | [operations/kakeibon.md](operations/kakeibon.md) | 業務アプリ kakeibon の構成・イメージの更新 |
 | [operations/weather-forecast.md](operations/weather-forecast.md) | 業務アプリ weather-forecast の構成・イメージの更新 |
+| [operations/shakyo.md](operations/shakyo.md) | 業務アプリ shakyo の構成・初めて入れる手順・利用者の追加・イメージの更新 |
 | [operations/kappaas-auth.md](operations/kappaas-auth.md) | 認証サービス kappaas-auth の構成・初めて入れる手順・最初の管理者 |
 | [operations/kappaas-blob.md](operations/kappaas-blob.md) | blob サービス kappaas-blob（S3 のオブジェクト保管）の構成・認証・初めて入れる手順・利用するサービスを足すとき |
 | [operations/aws-iam.md](operations/aws-iam.md) | IAM Roles Anywhere の仕組み・シークレットの追加・スタックの更新 |

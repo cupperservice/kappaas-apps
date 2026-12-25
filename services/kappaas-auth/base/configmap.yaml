@@ -8,7 +8,7 @@ data:
   AWS_REGION: "ap-northeast-1"
   PORT: "8080"
   # アクセストークンの発行先（aud）にできるサービス。カンマ区切り
-  KAPPAAS_SERVICES: "kakeibon"
+  KAPPAAS_SERVICES: "kakeibon,shakyo"
   # レート制限で使うクライアントの IP を、Contour（Envoy）が X-Forwarded-For の右端に足した値から取る
   TRUSTED_PROXY_COUNT: "1"
   # レート制限の回数を全 Pod で共有する（valkey.yaml）

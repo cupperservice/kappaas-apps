@@ -93,7 +93,7 @@ kubectl --context dev -n kappaas-blob logs deploy/kappaas-blob -c kappaas-blob  
 
 ConfigMap は環境変数として渡しているので、変えた後は同期を待ってから Pod を再起動する（`kubectl -n kappaas-blob rollout restart deploy/kappaas-blob`）。
 
-登録済み: `shakyo`（`system:serviceaccount:shakyo:shakyo-backend`）。shakyo 側の ServiceAccount と token のマウントは、shakyo が使い始めるときに足す。
+登録済み: `shakyo`（`system:serviceaccount:shakyo:shakyo-backend`。ServiceAccount と token のマウントは `services/shakyo/base/backend/`）。
 
 ## イメージを更新する
 

@@ -1,0 +1,24 @@
+# 業務アプリ shakyo（手書きの写経。マニフェストは services/shakyo、ソースは shakyo リポジトリ）
+# path・targetRevision は overlays/<env>/patches/app-shakyo-patch.yaml で環境ごとに決める
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: app-shakyo
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shakyo
+  project: default
+  source:
+    repoURL: https://github.com/cupperservice/kappaas-apps.git
+    path: services/shakyo/overlays/prod
+    targetRevision: main
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

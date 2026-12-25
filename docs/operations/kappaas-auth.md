@@ -46,7 +46,7 @@ services/kappaas-auth/
 | LAN からの入口（管理用） | `https://kappaas-auth.local` | `https://kappaas-auth-dev.local` |
 | アプリから | クラスタ内の URL | ← |
 
-- 接続できるのは、Contour の Envoy と `networkpolicy.yaml` に書いたアプリだけ
+- 接続できるのは、Contour の Envoy と `networkpolicy.yaml` に書いたアプリだけ（今は shakyo-backend。[shakyo.md](shakyo.md)）
 - 後からインターネットに公開しても issuer は変えない。変えると、全アプリの検証の設定を同時に変えることになる
 
 ## 初めて入れる（開発）

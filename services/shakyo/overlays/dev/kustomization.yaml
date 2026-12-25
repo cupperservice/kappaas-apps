@@ -1,0 +1,16 @@
+# 開発クラスタ（altair）用。argocd-config/applications/overlays/dev の app-shakyo が dev ブランチから同期する
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  # https://shakyo-dev.local のサーバー証明書
+  - shakyo-client-tls.yaml
+
+# patches/<base のパス>-patch.yaml
+patches:
+  - path: patches/backend/aws-config-patch.yaml
+  - path: patches/backend/configmap-patch.yaml
+  - path: patches/backend/deployment-patch.yaml
+  - path: patches/client/deployment-patch.yaml
+  - path: patches/client/httpproxy-patch.yaml
