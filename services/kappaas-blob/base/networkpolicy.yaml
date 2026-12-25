@@ -1,0 +1,24 @@
+# kappaas-blob に接続できる相手を絞る。呼び出し元はクラスタ内のサービスだけで、LAN にもインターネットにも公開しない
+# （HTTPProxy は置かない。docs/operations/kappaas-blob.md「公開方法」）
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kappaas-blob
+  namespace: kappaas-blob
+spec:
+  podSelector:
+    matchLabels:
+      app: kappaas-blob
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        # 利用するアプリ。configmap.yaml の BLOB_CLIENTS と合わせる（足すときは両方に書く）
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: shakyo
+          podSelector:
+            matchLabels:
+              app: shakyo-backend
+      ports:
+        - protocol: TCP
+          port: 8080

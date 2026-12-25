@@ -1,0 +1,20 @@
+# 環境ごとの値（バケット名）は overlays/<env>/patches/configmap-patch.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kappaas-blob-config
+  namespace: kappaas-blob
+data:
+  AWS_REGION: "ap-northeast-1"
+  PORT: "8080"
+  # 呼び出し元の ServiceAccount token の検証（docs/operations/kappaas-blob.md「認証」）
+  # iss は kubeadm の既定。kubectl get --raw /.well-known/openid-configuration で確かめられる（開発・本番とも同じ値）
+  SA_ISSUER: "https://kubernetes.default.svc.cluster.local"
+  # 公開鍵は kube-apiserver から取る。取得には自分の SA token が要る（kubeadm の既定で、全 SA に読む権限がある）
+  SA_JWKS_URL: "https://kubernetes.default.svc/openid/v1/jwks"
+  SA_JWKS_TOKEN_PATH: "/var/run/secrets/kubernetes.io/serviceaccount/token"
+  # kube-apiserver の証明書はクラスタの CA で発行されている
+  NODE_EXTRA_CA_CERTS: "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+  # 受け入れる呼び出し元。「サービス名=system:serviceaccount:<namespace>:<name>」をカンマ区切り。
+  # サービス名は S3 のキーの先頭になる（変えると既存のオブジェクトが見えなくなる）。足すときは networkpolicy.yaml にも書く
+  BLOB_CLIENTS: "shakyo=system:serviceaccount:shakyo:shakyo-backend"
