@@ -1,0 +1,8 @@
+# 本番にはまだ入れない（開発で動きを確かめてから）。入れるときは services/kappaas-blob/overlays/prod を作り、
+# 他の app-*-patch.yaml と同じ形（path・targetRevision）に変える（docs/operations/kappaas-blob.md）
+$patch: delete
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: app-kappaas-blob
+  namespace: argocd

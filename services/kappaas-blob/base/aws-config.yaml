@@ -1,0 +1,8 @@
+# kappaas-blob のサイドカー（aws_signing_helper）に渡す IAM Roles Anywhere の ARN
+# ARN は環境ごとに違うので、値は overlays/<env>/patches/aws-config-patch.yaml に書く（ここには書かない）
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kappaas-blob-aws
+  namespace: kappaas-blob
+data: {}

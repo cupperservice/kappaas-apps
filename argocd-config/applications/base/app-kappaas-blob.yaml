@@ -1,0 +1,24 @@
+# blob サービス kappaas-blob（S3 のオブジェクト保管）（マニフェストは services/kappaas-blob）
+# path・targetRevision は overlays/<env>/patches/app-kappaas-blob-patch.yaml で環境ごとに決める
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: app-kappaas-blob
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kappaas-blob
+  project: default
+  source:
+    repoURL: https://github.com/cupperservice/kappaas-apps.git
+    path: services/kappaas-blob/overlays/prod
+    targetRevision: main
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
