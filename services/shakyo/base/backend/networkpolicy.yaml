@@ -1,0 +1,21 @@
+# shakyo-backend に接続できる相手を、同じ Namespace の shakyo-client だけにする。
+# backend は利用者の IP を X-Forwarded-For の右端から取り、kappaas-auth のレート制限に渡す（TRUSTED_PROXY_COUNT）。
+# 他の Pod から直接つながると X-Forwarded-For を自由に書けて、ログインの回数制限を避けられてしまう
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: shakyo-backend
+  namespace: shakyo
+spec:
+  podSelector:
+    matchLabels:
+      app: shakyo-backend
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: shakyo-client
+      ports:
+        - protocol: TCP
+          port: 8080
