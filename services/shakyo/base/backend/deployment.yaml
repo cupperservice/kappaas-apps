@@ -111,8 +111,10 @@ spec:
             requests:
               cpu: "256m"
               memory: "512Mi"
+            # 手書きの保存・読み込みでは数 MB の筆跡の JSON を読み、gzip で縮める・ほどく。上限が 256m だと止められて
+            # （スロットリング）1〜2 秒かかったので、そのときだけ 1 コアまで使えるようにする。ふだんはほとんど使わない
             limits:
-              cpu: "256m"
+              cpu: "1000m"
               memory: "512Mi"
           livenessProbe:
             httpGet:

@@ -42,6 +42,7 @@ services/shakyo/
 
 - LAN 内の入口は両環境とも HTTPS（Contour が TLS を終端。HTTP は HTTPS にリダイレクト）。証明書は k8s-ca で発行した `overlays/<env>/shakyo-client-tls.yaml` なので、その環境の k8s-ca を Mac・iPad で信頼しておく（[setup/06-gitops.md](../setup/06-gitops.md) の 7）
 - shakyo-backend に接続できるのは、同じ Namespace の shakyo-client だけ（`base/backend/networkpolicy.yaml`）。backend は X-Forwarded-For の右端を利用者の IP として kappaas-auth のレート制限に渡すので、他の Pod から直接つながせない
+- backend の CPU は requests 256m・limits 1000m。保存・読み込みで数 MB の筆跡の JSON を読み、gzip で縮める・ほどくときだけ多く使う（limits が 256m のときは、止められて保存に 2 秒ほどかかった）
 - backend・client とも UID 1000 で動き、ルートファイルシステムは読み取り専用（各 `deployment.yaml` の `securityContext`）
 - shakyo-backend は Pod 内のサイドカー（aws_signing_helper）で IAM ロールを引き受けて、DynamoDB を使う（[aws-iam.md](aws-iam.md)）
 - 一覧のサムネイルは kappaas-blob が発行する S3 のプリサインド URL（15 分）で、ブラウザが S3 から直接読む
