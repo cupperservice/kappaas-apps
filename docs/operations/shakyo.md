@@ -29,7 +29,7 @@ services/shakyo/
 | 項目 | 本番 | 開発 |
 |---|---|---|
 | DynamoDB | `shakyo-prod`（スタック `shakyo-dynamodb-prod`） | `shakyo-dev`（スタック `shakyo-dynamodb-dev`） |
-| 筆跡と画像 | kappaas-blob（**まだ本番に無い。shakyo より先に入れる**） | kappaas-blob（`kappaas-blob-dev-391726422976` の `shakyo/` の下） |
+| 筆跡と画像 | kappaas-blob（`kappaas-blob-prod-391726422976` の `shakyo/` の下） | kappaas-blob（`kappaas-blob-dev-391726422976` の `shakyo/` の下） |
 | IAM ロール（サイドカー） | `ShakyoBackendRole` | `ShakyoBackendDevRole` |
 | kappaas-auth の issuer | `https://auth.kappa-as.com` | `https://kappaas-auth-dev.local` |
 | LAN 内のホスト名 | `http://shakyo.local`（192.168.3.120） | `https://shakyo-dev.local`（192.168.3.121。HTTP は HTTPS にリダイレクト。証明書は k8s-ca で発行した `overlays/dev/shakyo-client-tls.yaml`） |

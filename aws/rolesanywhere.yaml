@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: "2010-09-09"
 # クラスタ用の IAM Roles Anywhere（トラストアンカー・ロール・プロファイル）。Environment で dev / prod を選ぶ。
 # スタックは環境ごとに分ける（kappaas-dev-rolesanywhere / kappaas-prod-rolesanywhere）。手順は docs/setup/06-gitops.md の 4、docs/operations/aws-iam.md。
-# ロールは利用者ごとに分ける（docs/operations/aws-iam.md）。external-secrets コントローラー用・kakeibon-backend 用・kappaas-auth 用・shakyo-backend 用・kappaas-blob 用（開発だけ）。
+# ロールは利用者ごとに分ける（docs/operations/aws-iam.md）。external-secrets コントローラー用・kakeibon-backend 用・kappaas-auth 用・shakyo-backend 用・kappaas-blob 用。
 # Description は CloudFormation で日本語が「?」に化けるので英語で書く
 Description: IAM Roles Anywhere for a kappaas cluster - trust anchor, role and profile
 
@@ -47,6 +47,8 @@ Mappings:
       # shakyo-backend が使う DynamoDB テーブル（shakyo リポジトリの cloudformation/、services/shakyo/overlays/dev と合わせる）。筆跡と画像は kappaas-blob に置く
       ShakyoBackendRoleName: ShakyoBackendDevRole
       ShakyoTableArn: arn:aws:dynamodb:ap-northeast-1:391726422976:table/shakyo-dev
+      # 権限はバケットのスタック kappaas-blob-s3-dev（kappaas-blob リポジトリの cloudformation/s3.yaml）の管理ポリシー
+      KappaasBlobRoleName: KappaasBlobDevRole
     prod:
       Name: kappaas-prod
       ExternalSecretsRoleName: KappaasExternalSecretsRole
@@ -68,13 +70,12 @@ Mappings:
       # shakyo-backend が使う DynamoDB テーブル（shakyo リポジトリの cloudformation/、services/shakyo/overlays/prod と合わせる）。筆跡と画像は kappaas-blob に置く
       ShakyoBackendRoleName: ShakyoBackendRole
       ShakyoTableArn: arn:aws:dynamodb:ap-northeast-1:391726422976:table/shakyo-prod
+      # 権限はバケットのスタック kappaas-blob-s3-prod（kappaas-blob リポジトリの cloudformation/s3.yaml）の管理ポリシー
+      KappaasBlobRoleName: KappaasBlobRole
 
 
 Conditions:
   UseDefaultSecretArns: !Equals [!Join ["", !Ref SecretArnPatterns], ""]
-  # kappaas-blob は開発だけ。本番に入れるときは、本番のバケットのスタック（kappaas-blob-s3-prod）を作ってからこの条件を外し、
-  # ロール名を Mappings に移す
-  HasKappaasBlob: !Equals [!Ref Environment, dev]
 
 Resources:
   TrustAnchor:
@@ -297,9 +298,8 @@ Resources:
   # kappaas-blob のサイドカー（aws_signing_helper）が引き受けるロール
   KappaasBlobRole:
     Type: AWS::IAM::Role
-    Condition: HasKappaasBlob
     Properties:
-      RoleName: KappaasBlobDevRole
+      RoleName: !FindInMap [EnvironmentMap, !Ref Environment, KappaasBlobRoleName]
       Description: !Sub Assumed by the kappaas-blob sidecar on the ${Environment} cluster via IAM Roles Anywhere
       # presigned URL はこのロールのセッションで署名するため、URL の有効期間（最大 1 時間）もこれに縛られる
       MaxSessionDuration: 3600
@@ -340,7 +340,7 @@ Resources:
         - !GetAtt KakeibonBackendRole.Arn
         - !GetAtt KappaasAuthRole.Arn
         - !GetAtt ShakyoBackendRole.Arn
-        - !If [HasKappaasBlob, !GetAtt KappaasBlobRole.Arn, !Ref AWS::NoValue]
+        - !GetAtt KappaasBlobRole.Arn
 
 Outputs:
   # charts/external-secrets/<env>/values.yaml の aws.* に書く
@@ -361,5 +361,4 @@ Outputs:
     Value: !GetAtt ShakyoBackendRole.Arn
   # services/kappaas-blob/overlays/<env>/patches/aws-config-patch.yaml に書く
   KappaasBlobRoleArn:
-    Condition: HasKappaasBlob
     Value: !GetAtt KappaasBlobRole.Arn
