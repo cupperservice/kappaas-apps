@@ -8,3 +8,5 @@ data:
   DYNAMODB_TABLE_NAME: "shakyo-dev"
   # services/kappaas-auth/overlays/dev/patches/configmap-patch.yaml の KAPPAAS_ISSUER と同じ値
   KAPPAAS_ISSUER: "https://kappaas-auth-dev.local"
+  # 手書きの API の処理ごとの時間をログに出す（保存・読み込みの遅さを調べるため。shakyo リポジトリの docs/deploy.md）。本番では出さない
+  TIMING_LOG: "true"
