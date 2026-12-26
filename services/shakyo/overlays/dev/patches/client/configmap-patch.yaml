@@ -1,0 +1,10 @@
+# 手書きの画像を読む取得元（client の CSP の img-src に足す。shakyo リポジトリの client/src/proxy.ts）。
+# 画像は kappaas-blob が出す S3 の署名付き URL なので、services/kappaas-blob/overlays/dev/patches/configmap-patch.yaml の S3_BUCKET のホストにする。
+# 合っていないと一覧の画像が CSP で止まる
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shakyo-client-config
+  namespace: shakyo
+data:
+  IMAGE_ORIGINS: "https://kappaas-blob-dev-391726422976.s3.ap-northeast-1.amazonaws.com"
