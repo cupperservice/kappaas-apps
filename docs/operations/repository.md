@@ -44,7 +44,7 @@ services/kappaas-auth/        認証サービス kappaas-auth（operations/kappa
 ├── base/
 └── overlays/dev/
 
-services/kappaas-blob/        blob サービス kappaas-blob（operations/kappaas-blob.md）。開発だけ
+services/kappaas-blob/        blob サービス kappaas-blob（operations/kappaas-blob.md）
 ├── base/
 └── overlays/dev/
 
