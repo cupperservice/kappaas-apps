@@ -18,6 +18,7 @@ services/shakyo/
     │   └── patches/
     │       ├── backend/aws-config-patch.yaml   IAM Roles Anywhere の ARN
     │       ├── backend/configmap-patch.yaml    DynamoDB テーブル・kappaas-auth の issuer
+    │       ├── client/configmap-patch.yaml     画像を読む取得元（CSP の IMAGE_ORIGINS）
     │       └── client/httpproxy-patch.yaml     LAN 内のホスト名と TLS
     └── dev/                      開発の値（上と同じものに加えて、replicas 1 の deployment-patch）
 ```
@@ -44,6 +45,7 @@ services/shakyo/
 - backend・client とも UID 1000 で動き、ルートファイルシステムは読み取り専用（各 `deployment.yaml` の `securityContext`）
 - shakyo-backend は Pod 内のサイドカー（aws_signing_helper）で IAM ロールを引き受けて、DynamoDB を使う（[aws-iam.md](aws-iam.md)）
 - 一覧のサムネイルは kappaas-blob が発行する S3 のプリサインド URL（15 分）で、ブラウザが S3 から直接読む
+- client は画面に Content-Security-Policy を付け、画像は `IMAGE_ORIGINS`（`overlays/<env>/patches/client/configmap-patch.yaml`）の取得元からだけ読ませる。kappaas-blob のバケットを変えたら、ここも変える（合っていないと一覧の画像が出ない）。ほかに nosniff・`X-Frame-Options: DENY`・`Referrer-Policy: same-origin` などを付ける
 - backend の `/readyz` は DynamoDB に接続できるかを確かめ、client の `/readyz` は backend の `/health` を呼ぶ。**AWS の認証が無いと、両方とも Ready にならない**
 - 利用者の IP は `X-Forwarded-For` の右端から取る（`TRUSTED_PROXY_COUNT: "1"`）。右端の値は Contour（Envoy）か cloudflared が足す。client はヘッダーをそのまま backend に渡す。backend はこの IP を kappaas-auth に渡し、kappaas-auth はそれをレート制限に使う
 

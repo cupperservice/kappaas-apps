@@ -11,6 +11,7 @@ resources:
 patches:
   - path: patches/backend/aws-config-patch.yaml
   - path: patches/backend/configmap-patch.yaml
+  - path: patches/client/configmap-patch.yaml
   - path: patches/backend/deployment-patch.yaml
   - path: patches/client/deployment-patch.yaml
   - path: patches/client/httpproxy-patch.yaml
