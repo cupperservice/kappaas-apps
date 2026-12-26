@@ -17,7 +17,7 @@ services/shakyo/
     │   ├── shakyo-client-tls.yaml          LAN 内の HTTPS の証明書（k8s-ca で発行）
     │   └── patches/
     │       ├── backend/aws-config-patch.yaml   IAM Roles Anywhere の ARN
-    │       ├── backend/configmap-patch.yaml    DynamoDB テーブル・kappaas-auth の issuer
+    │       ├── backend/configmap-patch.yaml    DynamoDB テーブル・kappaas-auth の issuer（dev は TIMING_LOG も）
     │       ├── client/configmap-patch.yaml     画像を読む取得元（CSP の IMAGE_ORIGINS）
     │       └── client/httpproxy-patch.yaml     LAN 内のホスト名と TLS
     └── dev/                      開発の値（上と同じものに加えて、replicas 1 の deployment-patch）
@@ -42,11 +42,13 @@ services/shakyo/
 
 - LAN 内の入口は両環境とも HTTPS（Contour が TLS を終端。HTTP は HTTPS にリダイレクト）。証明書は k8s-ca で発行した `overlays/<env>/shakyo-client-tls.yaml` なので、その環境の k8s-ca を Mac・iPad で信頼しておく（[setup/06-gitops.md](../setup/06-gitops.md) の 7）
 - shakyo-backend に接続できるのは、同じ Namespace の shakyo-client だけ（`base/backend/networkpolicy.yaml`）。backend は X-Forwarded-For の右端を利用者の IP として kappaas-auth のレート制限に渡すので、他の Pod から直接つながせない
+- backend の CPU は requests 256m・limits 1000m。保存・読み込みで数 MB の筆跡の JSON を読み、gzip で縮める・ほどくときだけ多く使う（limits が 256m のときは、止められて保存に 2 秒ほどかかった）
 - backend・client とも UID 1000 で動き、ルートファイルシステムは読み取り専用（各 `deployment.yaml` の `securityContext`）
 - shakyo-backend は Pod 内のサイドカー（aws_signing_helper）で IAM ロールを引き受けて、DynamoDB を使う（[aws-iam.md](aws-iam.md)）
 - 一覧のサムネイルは kappaas-blob が発行する S3 のプリサインド URL（15 分）で、ブラウザが S3 から直接読む
 - client は画面に Content-Security-Policy を付け、画像は `IMAGE_ORIGINS`（`overlays/<env>/patches/client/configmap-patch.yaml`）の取得元からだけ読ませる。kappaas-blob のバケットを変えたら、ここも変える（合っていないと一覧の画像が出ない）。ほかに nosniff・`X-Frame-Options: DENY`・`Referrer-Policy: same-origin` などを付ける
 - backend の `/readyz` は DynamoDB に接続できるかを確かめ、client の `/readyz` は backend の `/health` を呼ぶ。**AWS の認証が無いと、両方とも Ready にならない**
+- 開発だけ、backend に `TIMING_LOG: "true"` を入れている。手書きの API の要求ごとに、処理ごとの時間（kappaas-blob・DynamoDB など）が `… timing` のログに出る（名前の一覧は shakyo リポジトリの docs/deploy.md）。`kubectl --context dev -n shakyo logs deploy/shakyo-backend -c backend | grep timing` で見る
 - 利用者の IP は `X-Forwarded-For` の右端から取る（`TRUSTED_PROXY_COUNT: "1"`）。右端の値は Contour（Envoy）か cloudflared が足す。client はヘッダーをそのまま backend に渡す。backend はこの IP を kappaas-auth に渡し、kappaas-auth はそれをレート制限に使う
 
 ## 初めて入れる
