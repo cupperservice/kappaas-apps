@@ -1,6 +1,6 @@
 # blob サービス kappaas-blob（services/kappaas-blob）
 
-kappaas-blob は、業務アプリのサーバーがオブジェクト（ファイル）を S3 に保存・取得するための API。マニフェストは `services/kappaas-blob/` にあり、Argo CD の `app-kappaas-blob` が Namespace `kappaas-blob` に同期する。**今は開発だけ**に入れている。
+kappaas-blob は、業務アプリのサーバーがオブジェクト（ファイル）を S3 に保存・取得するための API。マニフェストは `services/kappaas-blob/` にあり、Argo CD の `app-kappaas-blob` が Namespace `kappaas-blob` に同期する。開発・本番の両方に入れている。
 アプリのソース・API の仕様（`openapi.yaml`）・バケットの CloudFormation テンプレートは kappaas-blob リポジトリ。イメージは GHCR の `ghcr.io/cupperservice/kappaas-blob`（タグは `sha-<コミット>`）。
 
 ## 構成
@@ -15,14 +15,16 @@ services/kappaas-blob/
 │   ├── aws-certificate.yaml・aws-config.yaml   サイドカー用（aws-iam.md）
 │   ├── service.yaml               ClusterIP 8080
 │   └── networkpolicy.yaml         接続できる相手（利用するアプリだけ）
-└── overlays/dev/                  環境ごとの値（バケット名・ARN）。開発は replicas 1
+└── overlays/<env>/               環境ごとの値（バケット名・ARN）。開発は replicas 1、本番は base の 2
 ```
 
-| 項目 | 開発 |
-|---|---|
-| バケットのスタック | `kappaas-blob-s3-dev`（バケット `kappaas-blob-dev-391726422976`） |
-| IAM ロール（サイドカー） | `KappaasBlobDevRole`（権限はバケットのスタックの管理ポリシー `kappaas-blob-dev-bucket-access`） |
-| クラスタ内の URL | `http://kappaas-blob.kappaas-blob.svc.cluster.local:8080` |
+| 項目 | 本番 | 開発 |
+|---|---|---|
+| バケットのスタック | `kappaas-blob-s3-prod`（バケット `kappaas-blob-prod-391726422976`） | `kappaas-blob-s3-dev`（バケット `kappaas-blob-dev-391726422976`） |
+| IAM ロール（サイドカー） | `KappaasBlobRole`（権限は管理ポリシー `kappaas-blob-prod-bucket-access`） | `KappaasBlobDevRole`（権限は管理ポリシー `kappaas-blob-dev-bucket-access`） |
+| クラスタ内の URL | `http://kappaas-blob.kappaas-blob.svc.cluster.local:8080` | 同じ |
+| replicas | 2 | 1 |
+| 同期するもの | `release` の `overlays/prod` | `dev` の `overlays/dev` |
 
 - 設定が足りない・形が違う（`BLOB_CLIENTS` が空など）と、起動時にエラーで終了する（ログに原因が出る）
 - `/readyz` はバケットへの疎通（HeadBucket）を確認する。**AWS の認証が無いと Ready にならない**
@@ -100,11 +102,25 @@ ConfigMap は環境変数として渡しているので、変えた後は同期�
 1. kappaas-blob リポジトリの main にマージ → GitHub Actions が GHCR に push
 2. `services/kappaas-blob/base/deployment.yaml` の `image:` のタグを書き換え、feature ブランチ → dev への PR
 
-## 本番に入れる
+## 初めて入れる（本番）
 
-開発で使ってみてから行う。**バケットのスタックより先に `kappaas-prod-rolesanywhere` を更新すると失敗する**（バケットのスタックの管理ポリシーを参照するため）。
+上から順に行う。**バケットのスタックより先に `kappaas-prod-rolesanywhere` を更新すると失敗する**（バケットのスタックの管理ポリシーを参照するため）。
 
-1. バケットのスタック `kappaas-blob-s3-prod` を作る（上の 1 の `dev` を `prod` に）
-2. `aws/rolesanywhere.yaml` の `HasKappaasBlob` の条件を外し、ロール名を `Mappings` に移す（本番は `KappaasBlobRole`）。`kappaas-prod-rolesanywhere` スタックを更新する（本番の external-secrets と kakeibon も使うスタックなので、変更セットを確認してから実行する）
-3. `services/kappaas-blob/overlays/prod`（aws-config・configmap の patch）を作り、`argocd-config/applications/overlays/prod/patches/app-kappaas-blob-patch.yaml` を他の app と同じ形（path・targetRevision）に変える
-4. dev → main → release の順に PR をマージする
+```bash
+# [Mac] 1. バケットとアプリ用の IAM ポリシー（kappaas-blob リポジトリのルートで）
+aws cloudformation deploy --region ap-northeast-1 --stack-name kappaas-blob-s3-prod \
+  --template-file cloudformation/s3.yaml --capabilities CAPABILITY_NAMED_IAM \
+  --parameter-overrides Environment=prod
+
+# バケット名が overlays/prod/patches/configmap-patch.yaml の S3_BUCKET と同じか確かめる
+aws cloudformation describe-stacks --region ap-northeast-1 --stack-name kappaas-blob-s3-prod \
+  --query 'Stacks[0].Outputs[?OutputKey==`BucketName`].OutputValue' --output text
+```
+
+2. `kappaas-prod-rolesanywhere` スタックを更新し、`KappaasBlobRole` を作る（[aws-iam.md](aws-iam.md)「スタックを更新する」）。本番の external-secrets・kakeibon・kappaas-auth も使うスタックなので、変更セットを確かめてから実行する
+3. dev → main → release の順に PR をマージし、確認する
+
+```bash
+kubectl --context prod -n kappaas-blob get pod,externalsecret,certificate
+kubectl --context prod -n kappaas-blob logs deploy/kappaas-blob -c kappaas-blob   # Server running on ...
+```

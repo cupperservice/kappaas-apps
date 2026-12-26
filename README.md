@@ -10,7 +10,7 @@
 | 開発 | altair（1 台） | `dev` | https://argocd-dev.local | `dev` |
 
 変更は feature ブランチ → `dev`（開発クラスタに反映して確認）→ `main`（統合。どこにもデプロイされない）→ `release`（本番に反映）の順に PR でマージする。
-業務アプリ（kakeibon・weather-forecast・shakyo）と認証サービス（kappaas-auth）、blob サービス（kappaas-blob。開発のみ）のマニフェストも `services/<アプリ名>` にあり、同じ流れで反映する。
+業務アプリ（kakeibon・weather-forecast・shakyo）と認証サービス（kappaas-auth）、blob サービス（kappaas-blob）のマニフェストも `services/<アプリ名>` にあり、同じ流れで反映する。
 
 ## ドキュメント
 
