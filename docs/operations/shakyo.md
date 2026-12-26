@@ -17,7 +17,7 @@ services/shakyo/
     │   ├── shakyo-client-tls.yaml          LAN 内の HTTPS の証明書（k8s-ca で発行）
     │   └── patches/
     │       ├── backend/aws-config-patch.yaml   IAM Roles Anywhere の ARN
-    │       ├── backend/configmap-patch.yaml    DynamoDB テーブル・kappaas-auth の issuer
+    │       ├── backend/configmap-patch.yaml    DynamoDB テーブル・kappaas-auth の issuer（dev は TIMING_LOG も）
     │       ├── client/configmap-patch.yaml     画像を読む取得元（CSP の IMAGE_ORIGINS）
     │       └── client/httpproxy-patch.yaml     LAN 内のホスト名と TLS
     └── dev/                      開発の値（上と同じものに加えて、replicas 1 の deployment-patch）
@@ -47,6 +47,7 @@ services/shakyo/
 - 一覧のサムネイルは kappaas-blob が発行する S3 のプリサインド URL（15 分）で、ブラウザが S3 から直接読む
 - client は画面に Content-Security-Policy を付け、画像は `IMAGE_ORIGINS`（`overlays/<env>/patches/client/configmap-patch.yaml`）の取得元からだけ読ませる。kappaas-blob のバケットを変えたら、ここも変える（合っていないと一覧の画像が出ない）。ほかに nosniff・`X-Frame-Options: DENY`・`Referrer-Policy: same-origin` などを付ける
 - backend の `/readyz` は DynamoDB に接続できるかを確かめ、client の `/readyz` は backend の `/health` を呼ぶ。**AWS の認証が無いと、両方とも Ready にならない**
+- 開発だけ、backend に `TIMING_LOG: "true"` を入れている。手書きの API の要求ごとに、処理ごとの時間（kappaas-blob・DynamoDB など）が `… timing` のログに出る（名前の一覧は shakyo リポジトリの docs/deploy.md）。`kubectl --context dev -n shakyo logs deploy/shakyo-backend -c backend | grep timing` で見る
 - 利用者の IP は `X-Forwarded-For` の右端から取る（`TRUSTED_PROXY_COUNT: "1"`）。右端の値は Contour（Envoy）か cloudflared が足す。client はヘッダーをそのまま backend に渡す。backend はこの IP を kappaas-auth に渡し、kappaas-auth はそれをレート制限に使う
 
 ## 初めて入れる
