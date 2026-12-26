@@ -12,9 +12,13 @@ cert-manager の CA（ClusterIssuer k8s-ca、CN k8s-on-prem-ca）＝ IAM Roles A
    │    ├─ aws-credential-helper（ネイティブサイドカー、aws_signing_helper serve、127.0.0.1:9911）
    │    │    証明書 CN=external-secrets → KappaasExternalSecretsRole（開発 KappaasDevExternalSecretsRole）
    │    └─ external-secrets … AWS_EC2_METADATA_SERVICE_ENDPOINT=http://127.0.0.1:9911
-   └─ kakeibon-backend の Pod
+   ├─ kakeibon-backend の Pod
+   │    ├─ aws-credential-helper（同上）
+   │    │    証明書 CN=kakeibon-backend → KakeibonBackendRole（開発 KakeibonBackendDevRole）
+   │    └─ backend … AWS_EC2_METADATA_SERVICE_ENDPOINT=http://127.0.0.1:9911
+   └─ shakyo-backend の Pod
         ├─ aws-credential-helper（同上）
-        │    証明書 CN=kakeibon-backend → KakeibonBackendRole（開発 KakeibonBackendDevRole）
+        │    証明書 CN=shakyo-backend → ShakyoBackendRole（開発 ShakyoBackendDevRole）
         └─ backend … AWS_EC2_METADATA_SERVICE_ENDPOINT=http://127.0.0.1:9911
 ```
 
@@ -22,12 +26,14 @@ cert-manager の CA（ClusterIssuer k8s-ca、CN k8s-on-prem-ca）＝ IAM Roles A
 |---|---|---|---|
 | external-secrets コントローラー | `external-secrets` | `KappaasExternalSecretsRole` / `KappaasDevExternalSecretsRole` | Secrets Manager の読み取り（`aws/rolesanywhere.yaml` の `SecretArns`） |
 | kakeibon-backend | `kakeibon-backend` | `KakeibonBackendRole` / `KakeibonBackendDevRole` | その環境の DynamoDB テーブル・S3 バケット、SES の送信 |
+| shakyo-backend | `shakyo-backend` | `ShakyoBackendRole` / `ShakyoBackendDevRole` | その環境の DynamoDB テーブル（shakyo リポジトリの `cloudformation/`）。筆跡と画像は kappaas-blob |
 | kappaas-auth | `kappaas-auth` | `KappaasAuthRole` / `KappaasAuthDevRole` | その環境の Cognito User Pool の管理 API（kappaas-auth リポジトリの `cloudformation/cognito.yaml` の管理ポリシー） |
+| kappaas-blob（開発のみ） | `kappaas-blob` | なし / `KappaasBlobDevRole` | その環境のバケットの読み書き（kappaas-blob リポジトリの `cloudformation/s3.yaml` の管理ポリシー） |
 
 - トラストアンカー・ロール・プロファイルは CloudFormation のスタック（[aws/rolesanywhere.yaml](../../aws/rolesanywhere.yaml)、環境ごとに `kappaas-<env>-rolesanywhere`）で作る。作り方は [setup/06-gitops.md](../setup/06-gitops.md) の 4
 - ロールの信頼ポリシーは「その環境のトラストアンカー（`aws:SourceArn`）」かつ「証明書の CN」が条件。同じ CA の別の証明書では引き受けられない
 - サイドカーは Pod の中の `127.0.0.1:9911` で待ち受けるだけなので、資格情報は Pod の外に出ない。ネイティブサイドカー（`initContainers` に `restartPolicy: Always`）なので、サイドカーの startupProbe が通るまで本体が起動しない
-- ARN は環境ごとに `charts/external-secrets/<env>/values.yaml`（`aws.*`）・`services/kakeibon/overlays/<env>/patches/backend/aws-config-patch.yaml`・`services/kappaas-auth/overlays/<env>/patches/aws-config-patch.yaml`
+- ARN は環境ごとに `charts/external-secrets/<env>/values.yaml`（`aws.*`）・`services/kakeibon/overlays/<env>/patches/backend/aws-config-patch.yaml`・`services/kappaas-auth/overlays/<env>/patches/aws-config-patch.yaml`・`services/shakyo/overlays/<env>/patches/backend/aws-config-patch.yaml`・`services/kappaas-blob/overlays/dev/patches/aws-config-patch.yaml`
 - 証明書は cert-manager が自動で更新し、サイドカーは資格情報を更新するたびに証明書を読み直す
 
 ### 確認
@@ -39,6 +45,32 @@ kubectl --context <env> -n external-secrets exec deploy/external-secrets -c aws-
   curl -s -H "X-aws-ec2-metadata-token: $T" http://127.0.0.1:9911/latest/meta-data/iam/security-credentials/; echo'
 kubectl --context <env> get secretstore,externalsecret -A          # Ready / SecretSynced
 ```
+
+## サイドカーの helper とイメージを更新する
+
+`aws_signing_helper` は AWS の資格情報を扱うため、取得したファイルを SHA256 で確かめ、一致しなければ initContainer（download-helper）を失敗させて Pod を起動しない。イメージ（`alpine`・`amazonlinux`）も、同じタグのまま中身が変わらないようダイジェストで固定している。どれも Dependabot では更新されないので、手で変える。
+
+同じ定義が次の 5 か所にあるので、すべて同じ値にそろえる。
+
+- `charts/external-secrets/values.yaml`（`extraInitContainers`）
+- `services/kakeibon/base/backend/deployment.yaml`
+- `services/kappaas-auth/base/deployment.yaml`
+- `services/shakyo/base/backend/deployment.yaml`
+- `services/kappaas-blob/base/deployment.yaml`
+
+```bash
+# [Mac] helper の版を上げるとき。ハッシュは https://docs.aws.amazon.com/rolesanywhere/latest/userguide/credential-helper.html の表の値を使い、
+# ダウンロードしたものと一致することも確かめる（URL の版とハッシュ HELPER_SHA256 を一緒に変える）
+curl -sSfLo /tmp/aws_signing_helper https://rolesanywhere.amazonaws.com/releases/<版>/X86_64/Linux/Amzn2023/aws_signing_helper
+shasum -a 256 /tmp/aws_signing_helper
+
+# [Mac] イメージのダイジェスト（マルチアーキテクチャのインデックスの値）
+docker buildx imagetools inspect alpine:<タグ> --format '{{json .Manifest.Digest}}'
+docker buildx imagetools inspect amazonlinux:2023 --format '{{json .Manifest.Digest}}'
+```
+
+- 今の 1.8.2 のハッシュは AWS のページに載っていない（載っているのは最新版だけ）。2026-12-26 に取得した実物の値を固定している
+- `amazonlinux:2023` はダイジェストで固定したため、OS の更新は取り込まれない。数か月に一度、helper の版と合わせて見直す
 
 ## シークレットを追加する
 
@@ -60,8 +92,9 @@ aws cloudformation deploy --region ap-northeast-1 --stack-name kappaas-<env>-rol
 ```
 
 - `SecretArnPatterns` を指定すると `SecretArns` の既定は使われない（必要なものをすべてカンマ区切りで書く）。普段はテンプレートの `Mappings` を変える
-- 本番のスタックの変更は、本番の external-secrets と kakeibon に影響する。差分を `aws cloudformation deploy --no-execute-changeset` と `describe-change-set` で確認してから実行する
+- 本番のスタックの変更は、本番の external-secrets・kakeibon・kappaas-auth・shakyo に影響する。差分を `aws cloudformation deploy --no-execute-changeset` と `describe-change-set` で確認してから実行する
 - どちらのスタックも Cognito のスタック `kappaas-auth-<env>` の管理ポリシーを参照する。無いと更新が失敗するので、先に作る（[kappaas-auth.md](kappaas-auth.md)）
+- 開発のスタックはバケットのスタック `kappaas-blob-s3-dev` の管理ポリシーも参照する。同じく先に作る（[kappaas-blob.md](kappaas-blob.md)）
 
 ## AWS を使うものを新しく足す
 

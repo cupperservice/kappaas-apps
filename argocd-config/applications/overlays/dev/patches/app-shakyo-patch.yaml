@@ -1,0 +1,10 @@
+# 開発は dev ブランチの services/shakyo/overlays/dev を同期する
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: app-shakyo
+  namespace: argocd
+spec:
+  source:
+    path: services/shakyo/overlays/dev
+    targetRevision: dev
