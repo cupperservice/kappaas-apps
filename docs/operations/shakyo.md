@@ -10,14 +10,16 @@ services/shakyo/
 ├── base/                         両環境で共通
 │   ├── kustomization.yaml
 │   ├── external-secrets.yaml     SecretStore と ExternalSecret（GHCR の PAT だけ）
-│   ├── backend/                  ConfigMap・ServiceAccount・Deployment・Service、AWS 認証のサイドカー用（aws-certificate.yaml・aws-config.yaml）
+│   ├── backend/                  ConfigMap・ServiceAccount・Deployment・Service・NetworkPolicy、AWS 認証のサイドカー用（aws-certificate.yaml・aws-config.yaml）
 │   └── client/                   ConfigMap・Deployment・HTTPProxy・Service
 └── overlays/
-    ├── prod/patches/             本番の値
-    │   ├── backend/aws-config-patch.yaml   IAM Roles Anywhere の ARN
-    │   ├── backend/configmap-patch.yaml    DynamoDB テーブル・kappaas-auth の issuer
-    │   └── client/httpproxy-patch.yaml     LAN 内のホスト名
-    └── dev/                      開発の値（上と同じものに加えて、replicas 1 の deployment-patch と TLS 証明書）
+    ├── prod/                     本番の値
+    │   ├── shakyo-client-tls.yaml          LAN 内の HTTPS の証明書（k8s-ca で発行）
+    │   └── patches/
+    │       ├── backend/aws-config-patch.yaml   IAM Roles Anywhere の ARN
+    │       ├── backend/configmap-patch.yaml    DynamoDB テーブル・kappaas-auth の issuer
+    │       └── client/httpproxy-patch.yaml     LAN 内のホスト名と TLS
+    └── dev/                      開発の値（上と同じものに加えて、replicas 1 の deployment-patch）
 ```
 
 - Application は `argocd-config/applications/base/app-shakyo.yaml`（`app-shakyo`）。path と targetRevision は `argocd-config/applications/overlays/<env>/patches/app-shakyo-patch.yaml`
@@ -32,11 +34,14 @@ services/shakyo/
 | 筆跡と画像 | kappaas-blob（`kappaas-blob-prod-391726422976` の `shakyo/` の下） | kappaas-blob（`kappaas-blob-dev-391726422976` の `shakyo/` の下） |
 | IAM ロール（サイドカー） | `ShakyoBackendRole` | `ShakyoBackendDevRole` |
 | kappaas-auth の issuer | `https://auth.kappa-as.com` | `https://kappaas-auth-dev.local` |
-| LAN 内のホスト名 | `http://shakyo.local`（192.168.3.120） | `https://shakyo-dev.local`（192.168.3.121。HTTP は HTTPS にリダイレクト。証明書は k8s-ca で発行した `overlays/dev/shakyo-client-tls.yaml`） |
+| LAN 内のホスト名 | `https://shakyo.local`（192.168.3.120） | `https://shakyo-dev.local`（192.168.3.121） |
 | 外部公開 | Cloudflare Tunnel（https://shakyo.kappa-as.com） | なし |
 | replicas | 2 | 1 |
 | 同期するもの | `release` の `overlays/prod` | `dev` の `overlays/dev` |
 
+- LAN 内の入口は両環境とも HTTPS（Contour が TLS を終端。HTTP は HTTPS にリダイレクト）。証明書は k8s-ca で発行した `overlays/<env>/shakyo-client-tls.yaml` なので、その環境の k8s-ca を Mac・iPad で信頼しておく（[setup/06-gitops.md](../setup/06-gitops.md) の 7）
+- shakyo-backend に接続できるのは、同じ Namespace の shakyo-client だけ（`base/backend/networkpolicy.yaml`）。backend は X-Forwarded-For の右端を利用者の IP として kappaas-auth のレート制限に渡すので、他の Pod から直接つながせない
+- backend・client とも UID 1000 で動き、ルートファイルシステムは読み取り専用（各 `deployment.yaml` の `securityContext`）
 - shakyo-backend は Pod 内のサイドカー（aws_signing_helper）で IAM ロールを引き受けて、DynamoDB を使う（[aws-iam.md](aws-iam.md)）
 - 一覧のサムネイルは kappaas-blob が発行する S3 のプリサインド URL（15 分）で、ブラウザが S3 から直接読む
 - backend の `/readyz` は DynamoDB に接続できるかを確かめ、client の `/readyz` は backend の `/health` を呼ぶ。**AWS の認証が無いと、両方とも Ready にならない**
@@ -83,7 +88,7 @@ curl https://shakyo-dev.local/readyz                       # {"status":"ok"}
 4. `kappaas-prod-rolesanywhere` スタックを更新し、`ShakyoBackendRole` を作る。本番の external-secrets・kakeibon・kappaas-auth も使うスタックなので、変更セットを確かめてから実行する
 5. dev → main → release の順に PR をマージし、同期が済んだら `kubectl --context prod -n kappaas-auth rollout restart deploy/kappaas-auth`
 6. Cloudflare のダッシュボードで、`shakyo.kappa-as.com` を `client.shakyo.svc.cluster.local:3000`（Type `HTTP`）に向ける（[setup/03-external.md](../setup/03-external.md)「Cloudflare Tunnel」）
-7. LAN 内で開くなら、`shakyo.local` を 192.168.3.120 に向ける
+7. LAN 内で開くなら、`shakyo.local` を 192.168.3.120 に向ける（`https://shakyo.local`。本番の k8s-ca を信頼していれば警告は出ない）
 8. 本番の利用者にロールを付ける
 
 ## 利用者を足す
