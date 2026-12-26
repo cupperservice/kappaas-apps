@@ -78,7 +78,7 @@ spec:
       containers:
         - name: backend
           # タグは shakyo リポジトリの backend/ のツリーハッシュ（docs/operations/shakyo.md「イメージを更新する」）
-          image: ghcr.io/cupperservice/shakyo-backend:1870af3d9b7067a35e3976ca024912c211e91eae
+          image: ghcr.io/cupperservice/shakyo-backend:5d9346321503e6c2d14b11600b5831d591482f91
           # 乗っ取られたときの被害を小さくする。イメージの node ユーザー（UID 1000）で動かし、ファイルは書き換えさせない
           # （アプリはディスクに書かない）。イメージ側が root のままでも、ここで UID を指定しているので root では動かない
           securityContext:
