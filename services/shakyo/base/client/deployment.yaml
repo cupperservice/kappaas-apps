@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shakyo-client
+  namespace: shakyo
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: shakyo-client
+  template:
+    metadata:
+      labels:
+        app: shakyo-client
+    spec:
+      imagePullSecrets:
+        - name: shakyo-ghcr-secret
+      containers:
+        - name: client
+          # タグは shakyo リポジトリの client/ のツリーハッシュ（docs/operations/shakyo.md「イメージを更新する」）
+          image: ghcr.io/cupperservice/shakyo-client:0358f0c53f8467043443d6672d1cf97a54574ce5
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: shakyo-client-config
+          resources:
+            requests:
+              cpu: "256m"
+              memory: "512Mi"
+            limits:
+              cpu: "256m"
+              memory: "512Mi"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3

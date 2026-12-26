@@ -1,0 +1,8 @@
+# 本番のバケット（kappaas-blob リポジトリの cloudformation/s3.yaml、スタック kappaas-blob-s3-prod の Outputs の BucketName）
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kappaas-blob-config
+  namespace: kappaas-blob
+data:
+  S3_BUCKET: "kappaas-blob-prod-391726422976"

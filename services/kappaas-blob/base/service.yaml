@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: kappaas-blob
+  namespace: kappaas-blob
+spec:
+  selector:
+    app: kappaas-blob
+  type: ClusterIP
+  ports:
+    - port: 8080
+      targetPort: 8080

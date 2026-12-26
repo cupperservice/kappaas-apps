@@ -1,0 +1,10 @@
+# 本番は release ブランチの services/shakyo/overlays/prod を同期する
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: app-shakyo
+  namespace: argocd
+spec:
+  source:
+    path: services/shakyo/overlays/prod
+    targetRevision: release
