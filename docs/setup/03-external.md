@@ -65,7 +65,7 @@ Argo CD とは別に、本番用と開発用を作る。
 
 ## Cloudflare Tunnel（本番のみ）
 
-kakeibon.kappa-as.com を本番の kakeibon に、weather-forecast.kappa-as.com を本番の weather-forecast に転送する。cloudflared は本番クラスタの中で動く（`charts/cloudflare-tunnel`）。
+kakeibon.kappa-as.com を本番の kakeibon に、weather-forecast.kappa-as.com を本番の weather-forecast に、shakyo.kappa-as.com を本番の shakyo に転送する。cloudflared は本番クラスタの中で動く（`charts/cloudflare-tunnel`）。
 
 **[Mac]**
 
@@ -82,8 +82,7 @@ cloudflared tunnel create k8s-on-prem                 # ~/.cloudflared/<トン�
   3. DNS の CNAME も一緒に作られる（`cloudflared tunnel route dns` で先に作ってあれば、それを使う）
   4. cloudflared のログに新しい version の設定が出て、そのホスト名が含まれていることを確認する
   - values の `ingress` は記録として、ダッシュボードの内容と揃えておく
-- 今ダッシュボードにあるもの: kakeibon.kappa-as.com → `client.kakeibon.svc.cluster.local:3000`、weather-forecast.kappa-as.com → `weather-forecast.app-weather-forecast.svc.cluster.local:8080`
-- 追加する予定のもの: shakyo.kappa-as.com → `client.shakyo.svc.cluster.local:3000`（[operations/shakyo.md](../operations/shakyo.md)「本番」の 5）
+- 今ダッシュボードにあるもの: kakeibon.kappa-as.com → `client.kakeibon.svc.cluster.local:3000`、weather-forecast.kappa-as.com → `weather-forecast.app-weather-forecast.svc.cluster.local:8080`、shakyo.kappa-as.com → `client.shakyo.svc.cluster.local:3000`（2026-12-26 に追加）
 - 登録前に名前を引いた Mac は「存在しない」をしばらく覚えている。開けなければ `sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder`
 - credentials（`<トンネル ID>.json`）を Secrets Manager の `kappaas-apps/cloudflare/credentials` に入れる（下の表）。ExternalSecret が Secret `cloudflare-tunnel-credentials` の `credentials.json` にする
 - トンネルのトークンが必要なとき（今の構成では使わない）: `cloudflared tunnel token --cred-file ./credentials.json k8s-on-prem`（以前の README には `k0s-on-prem` とあったが、トンネル名は `k8s-on-prem`）
