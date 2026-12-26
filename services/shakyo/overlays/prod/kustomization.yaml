@@ -4,6 +4,8 @@ kind: Kustomization
 
 resources:
   - ../../base
+  # https://shakyo.local のサーバー証明書
+  - shakyo-client-tls.yaml
 
 # patches/<base のパス>-patch.yaml
 patches:

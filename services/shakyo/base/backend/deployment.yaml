@@ -78,7 +78,19 @@ spec:
       containers:
         - name: backend
           # タグは shakyo リポジトリの backend/ のツリーハッシュ（docs/operations/shakyo.md「イメージを更新する」）
-          image: ghcr.io/cupperservice/shakyo-backend:eeadec517d51c8fe467e762ad7a158fb53ccf629
+          image: ghcr.io/cupperservice/shakyo-backend:4e4b9bafdf33900062257d4559474c6b4d083687
+          # 乗っ取られたときの被害を小さくする。イメージの node ユーザー（UID 1000）で動かし、ファイルは書き換えさせない
+          # （アプリはディスクに書かない）。イメージ側が root のままでも、ここで UID を指定しているので root では動かない
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
           ports:
             - containerPort: 8080
           envFrom:

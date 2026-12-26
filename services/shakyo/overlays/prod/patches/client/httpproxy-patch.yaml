@@ -1,4 +1,6 @@
 # LAN 内のホスト名（Mac の /etc/hosts に MetalLB の IP で登録する）
+# HTTPS にする（Contour が TLS を終端。証明書は shakyo-client-tls.yaml）。パスワードとトークンを LAN に平文で流さないため。
+# HTTP でのアクセスは Contour が HTTPS にリダイレクトする
 # 外からは Cloudflare Tunnel の https://shakyo.kappa-as.com（cloudflared が client の Service に直接つなぐので、この HTTPProxy は通らない）
 apiVersion: projectcontour.io/v1
 kind: HTTPProxy
@@ -8,3 +10,5 @@ metadata:
 spec:
   virtualhost:
     fqdn: shakyo.local
+    tls:
+      secretName: shakyo-client-tls
