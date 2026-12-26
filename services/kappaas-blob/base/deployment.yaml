@@ -18,17 +18,24 @@ spec:
       imagePullSecrets:
         - name: kappaas-blob-ghcr-secret
       # AWS の資格情報は Pod 内のサイドカー（aws_signing_helper serve、127.0.0.1:9911）から取る（docs/operations/aws-iam.md）
-      # サイドカーの定義は charts/external-secrets/values.yaml の external-secrets のものと同じ
+      # サイドカーの定義は charts/external-secrets/values.yaml の external-secrets のものと同じ（helper のハッシュの確認だけはこちらで足している）
       initContainers:
-        # aws_signing_helper を取得する
+        # aws_signing_helper を取得する。AWS の資格情報を扱う実行ファイルなので、すり替えられていないかハッシュで確かめる。
+        # AWS が公開するハッシュは最新版のものだけで 1.8.2 の値は載っていないため、2026-12-26 に取得した実物の値を固定している。
+        # 版を上げるときは https://docs.aws.amazon.com/rolesanywhere/latest/userguide/credential-helper.html の値に替える
         - name: download-helper
           image: alpine:3.20
+          env:
+            - name: HELPER_SHA256
+              value: "7addb6eb6e84fcee6c9c013b895ea6ad01672188f1a52a61118d22c977c4432e"
           command:
             - sh
             - -c
             - |
+              set -e
               wget -qO /opt/bin/aws_signing_helper \
-                https://rolesanywhere.amazonaws.com/releases/1.8.2/X86_64/Linux/Amzn2023/aws_signing_helper && \
+                https://rolesanywhere.amazonaws.com/releases/1.8.2/X86_64/Linux/Amzn2023/aws_signing_helper
+              echo "$HELPER_SHA256  /opt/bin/aws_signing_helper" | sha256sum -c -
               chmod +x /opt/bin/aws_signing_helper
           volumeMounts:
             - name: bin
@@ -73,6 +80,18 @@ spec:
       containers:
         - name: kappaas-blob
           image: ghcr.io/cupperservice/kappaas-blob:sha-a0f48b9
+          # 乗っ取られたときの被害を小さくする。イメージの node ユーザー（UID 1000）で動かし、ファイルは書き換えさせない
+          # （アプリはディスクに書かない）。イメージ側が root のままでも、ここで UID を指定しているので root では動かない
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
           ports:
             - containerPort: 8080
           envFrom:
