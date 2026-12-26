@@ -112,22 +112,27 @@ external-secrets:
       value: "IPv4"
   # extraInitContainers / extraVolumes はコントローラーの Deployment にだけ入る（webhook・certController には入らない）
   extraInitContainers:
-    # aws_signing_helper を取得する
+    # aws_signing_helper を取得し、すり替えられていないかハッシュで確かめる（版・ハッシュ・イメージの更新は docs/operations/aws-iam.md）
     - name: download-helper
-      image: alpine:3.20
+      image: alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+      env:
+        - name: HELPER_SHA256
+          value: "7addb6eb6e84fcee6c9c013b895ea6ad01672188f1a52a61118d22c977c4432e"
       command:
         - sh
         - -c
         - |
+          set -e
           wget -qO /opt/bin/aws_signing_helper \
-            https://rolesanywhere.amazonaws.com/releases/1.8.2/X86_64/Linux/Amzn2023/aws_signing_helper && \
+            https://rolesanywhere.amazonaws.com/releases/1.8.2/X86_64/Linux/Amzn2023/aws_signing_helper
+          echo "$HELPER_SHA256  /opt/bin/aws_signing_helper" | sha256sum -c -
           chmod +x /opt/bin/aws_signing_helper
       volumeMounts:
         - name: bin
           mountPath: /opt/bin
     # ネイティブサイドカー（restartPolicy: Always）。startupProbe が通るまで ESO 本体は起動しない
     - name: aws-credential-helper
-      image: amazonlinux:2023
+      image: amazonlinux:2023@sha256:420626b3a88df1e5f87b9edb925aabe5ba35d1637b7ada340221f84895b61586
       restartPolicy: Always
       # ARN は環境ごとに違うので ConfigMap（templates/aws-config.yaml）から環境変数で受け取る
       envFrom:

@@ -46,6 +46,32 @@ kubectl --context <env> -n external-secrets exec deploy/external-secrets -c aws-
 kubectl --context <env> get secretstore,externalsecret -A          # Ready / SecretSynced
 ```
 
+## サイドカーの helper とイメージを更新する
+
+`aws_signing_helper` は AWS の資格情報を扱うため、取得したファイルを SHA256 で確かめ、一致しなければ initContainer（download-helper）を失敗させて Pod を起動しない。イメージ（`alpine`・`amazonlinux`）も、同じタグのまま中身が変わらないようダイジェストで固定している。どれも Dependabot では更新されないので、手で変える。
+
+同じ定義が次の 5 か所にあるので、すべて同じ値にそろえる。
+
+- `charts/external-secrets/values.yaml`（`extraInitContainers`）
+- `services/kakeibon/base/backend/deployment.yaml`
+- `services/kappaas-auth/base/deployment.yaml`
+- `services/shakyo/base/backend/deployment.yaml`
+- `services/kappaas-blob/base/deployment.yaml`
+
+```bash
+# [Mac] helper の版を上げるとき。ハッシュは https://docs.aws.amazon.com/rolesanywhere/latest/userguide/credential-helper.html の表の値を使い、
+# ダウンロードしたものと一致することも確かめる（URL の版とハッシュ HELPER_SHA256 を一緒に変える）
+curl -sSfLo /tmp/aws_signing_helper https://rolesanywhere.amazonaws.com/releases/<版>/X86_64/Linux/Amzn2023/aws_signing_helper
+shasum -a 256 /tmp/aws_signing_helper
+
+# [Mac] イメージのダイジェスト（マルチアーキテクチャのインデックスの値）
+docker buildx imagetools inspect alpine:<タグ> --format '{{json .Manifest.Digest}}'
+docker buildx imagetools inspect amazonlinux:2023 --format '{{json .Manifest.Digest}}'
+```
+
+- 今の 1.8.2 のハッシュは AWS のページに載っていない（載っているのは最新版だけ）。2026-12-26 に取得した実物の値を固定している
+- `amazonlinux:2023` はダイジェストで固定したため、OS の更新は取り込まれない。数か月に一度、helper の版と合わせて見直す
+
 ## シークレットを追加する
 
 1. Secrets Manager に登録する（[setup/03-external.md](../setup/03-external.md)「Secrets Manager」）
