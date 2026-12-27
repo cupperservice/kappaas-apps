@@ -13,6 +13,8 @@ spec:
       labels:
         app: kappaas-auth
     spec:
+      # 公開鍵（/openid/v1/jwks）を取るときに、この SA の token を使う（serviceaccount.yaml）
+      serviceAccountName: kappaas-auth
       imagePullSecrets:
         - name: kappaas-auth-ghcr-secret
       # AWS の資格情報は Pod 内のサイドカー（aws_signing_helper serve、127.0.0.1:9911）から取る（docs/operations/aws-iam.md）
