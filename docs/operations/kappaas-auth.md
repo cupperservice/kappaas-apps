@@ -46,6 +46,7 @@ services/kappaas-auth/
 - 接続先は ConfigMap の `SESSION_VALKEY_URL`。接続できるのは kappaas-auth の Pod だけ（NetworkPolicy）
 - 期限：1 日使わなければ切れる。ログインから最長 30 日で切れる（変えるときは ConfigMap に `SESSION_IDLE_SECONDS`・`SESSION_ABSOLUTE_SECONDS` を秒で足す）
 - AOF でディスク（PVC `data-valkey-sessions-0`、`openebs-hostpath` の 1Gi）に毎秒書き出す。Pod を作り直してもセッションは残る
+- 本番は sirius に固定する（`overlays/prod/patches/valkey-sessions-patch.yaml` の nodeSelector）。spica は NVMe の不具合で繰り返し止まるため。ほかのノードに移すときは、下の「置くノードを変える」
 - **止まっている間は、セッションの API が 503 になる**（shakyo のログイン・保存・読み込みができない）。kappaas-auth のログに `[Valkey] session store unavailable` / `[Valkey] session store recovered` が出る。`/readyz` には影響しない
 - 上限（64 MB、3 万件ほど）に達すると、古いセッションを消さずに新しいログインを 503 にする
 
@@ -70,6 +71,24 @@ kubectl --context prod -n kappaas-auth delete pod valkey-sessions-0
 
 # 3. StorageClass が Retain なので、古い PV は Released で残る。ノードを外したあとで消す
 kubectl --context prod get pv | grep valkey-sessions
+kubectl --context prod delete pv <古い PV の名前>
+```
+
+### 置くノードを変える
+
+nodeSelector を変えても、PV が前のノードにあるので、新しい Pod は Pending のままになる。PVC を作り直す。**セッションはすべて消え、利用者はログインし直しになる**。
+
+```bash
+# 1. nodeSelector を変えた変更が同期され、valkey-sessions-0 が Pending になっていることを確かめる
+kubectl --context prod -n kappaas-auth get pod valkey-sessions-0 -o wide
+kubectl --context prod -n kappaas-auth get pvc data-valkey-sessions-0 -o jsonpath='{.spec.volumeName}{"\n"}'   # 古い PV の名前を控える
+
+# 2. PVC と Pod を消す。StatefulSet が新しいノードに PVC と Pod を作る
+kubectl --context prod -n kappaas-auth delete pvc data-valkey-sessions-0 --wait=false
+kubectl --context prod -n kappaas-auth delete pod valkey-sessions-0
+kubectl --context prod -n kappaas-auth get pod,pvc -o wide | grep valkey-sessions   # 新しいノードで Running・Bound
+
+# 3. 古い PV（Retain なので Released で残る）を消す。前のノードのディレクトリ（/var/openebs/local/<PV の名前>）も、そのノードで消してよい
 kubectl --context prod delete pv <古い PV の名前>
 ```
 
