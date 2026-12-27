@@ -14,4 +14,3 @@ patches:
   - path: patches/backend/deployment-patch.yaml
   - path: patches/client/deployment-patch.yaml
   - path: patches/client/httpproxy-patch.yaml
-  - path: patches/external-secrets-patch.yaml
