@@ -4,10 +4,11 @@ kind: Kustomization
 
 resources:
   - ../../base
+  # https://kakeibon.local のサーバー証明書
+  - kakeibon-client-tls.yaml
 
 # patches/<base のパス>-patch.yaml
 patches:
   - path: patches/backend/aws-config-patch.yaml
   - path: patches/backend/configmap-patch.yaml
   - path: patches/client/httpproxy-patch.yaml
-  - path: patches/external-secrets-patch.yaml

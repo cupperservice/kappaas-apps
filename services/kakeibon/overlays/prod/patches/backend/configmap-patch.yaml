@@ -8,5 +8,7 @@ data:
   S3_DATA_BUCKET_NAME: "kakeibo-data-bucket"
   S3_USER_BUCKET_NAME: "kakeibo-user-bucket"
   DYNAMODB_TABLE_NAME: "kakeibon-prod"
-  # メール（招待・登録確認・精算の通知など）のリンクと OAuth のリダイレクト先。ないと http://localhost:3000 になる
+  # メール（招待・登録確認・精算の通知など）のリンク先。ないと http://localhost:3000 になる
   CLIENT_BASE_URL: "https://kakeibon.kappa-as.com"
+  # services/kappaas-auth/overlays/prod/patches/configmap-patch.yaml の KAPPAAS_ISSUER と同じ値
+  KAPPAAS_ISSUER: "https://auth.kappa-as.com"

@@ -13,6 +13,8 @@ spec:
       labels:
         app: kakeibon-backend
     spec:
+      # kappaas-auth に kakeibon として認められる SA（serviceaccount.yaml）
+      serviceAccountName: kakeibon-backend
       imagePullSecrets:
         - name: kakeibon-ghcr-secret
       # AWS の資格情報は Pod 内のサイドカー（aws_signing_helper serve、127.0.0.1:9911）から取る（docs/operations/aws-iam.md）
@@ -75,23 +77,23 @@ spec:
               mountPath: /opt/bin
       containers:
         - name: backend
-          image: ghcr.io/cupperservice/kakeibon-backend:4afd3c36902f078f694ae3d484354eb4bc1da647
+          image: ghcr.io/cupperservice/kakeibon-backend:c7871f75a74d22daf3d55b931239c5b02652b805
           ports:
             - containerPort: 8080
           envFrom:
             - configMapRef:
                 name: kakeibon-backend-config
           env:
-            - name: JWT_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: kakeibon-backend-secret
-                  key: JWT_SECRET
             # Pod 内のサイドカー
             - name: AWS_EC2_METADATA_SERVICE_ENDPOINT
               value: "http://127.0.0.1:9911"
             - name: AWS_EC2_METADATA_SERVICE_ENDPOINT_MODE
               value: "IPv4"
+          volumeMounts:
+            # kappaas-auth のサービス用の API（利用者の作成・ロールの設定）に送る token。backend は呼ぶたびにこのファイルを読む（configmap.yaml の KAPPAAS_AUTH_TOKEN_PATH）
+            - name: kappaas-auth-token
+              mountPath: /var/run/secrets/kappaas-auth
+              readOnly: true
           resources:
             requests:
               cpu: "256m"
@@ -120,3 +122,12 @@ spec:
             secretName: kakeibon-backend-aws-cert
         - name: bin
           emptyDir: {}
+        # kappaas-auth 宛ての ServiceAccount token。audience を kappaas-auth にし、他の用途のトークンと分ける。
+        # kubelet が期限（expirationSeconds）の 8 割を過ぎる前に入れ替える。漏れたときに使える時間を短くするため 10 分（最小値）にする
+        - name: kappaas-auth-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: kappaas-auth
+                  expirationSeconds: 600
+                  path: token
