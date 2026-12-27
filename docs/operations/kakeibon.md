@@ -36,6 +36,7 @@ services/kakeibon/
 
 - kakeibon-backend は Pod 内のサイドカー（aws_signing_helper）で IAM ロールを引き受けて DynamoDB / S3 / SES を使う（[aws-iam.md](aws-iam.md)）
 - ログインは kappaas-auth（[kappaas-auth.md](kappaas-auth.md)）。backend が BFF として kappaas-auth のセッションを作り、ブラウザにはセッション ID だけを HttpOnly・Secure の Cookie（`__Host-kakeibon-session`）で渡す。Secure なので、HTTP で開くとログインできない
+- backend に接続できるのは client だけ（`base/backend/networkpolicy.yaml`）。backend は利用者の IP を `X-Forwarded-For` の右端で決める（`TRUSTED_PROXY_COUNT: "1"`）ので、ほかの Pod から直接つながると IP を偽って回数制限を避けられるため
 - backend は専用の ServiceAccount `kakeibon-backend` で動き、audience `kappaas-auth` の projected token（`/var/run/secrets/kappaas-auth/token`）で kappaas-auth のサービス用の API（利用者の作成・kakeibon のロールの設定）を呼ぶ。kappaas-auth 側の許可は `services/kappaas-auth/base/configmap.yaml` の `AUTH_CLIENTS` と `networkpolicy.yaml`
 - 利用者・ロールは kappaas-auth が持つ（Cognito のグループ `kakeibon:user`・`kakeibon:admin`）。既存のユーザーの移行は kakeibon リポジトリの `docs/kappaas-auth-migration.md`
 - backend の `/readyz` は DynamoDB への疎通を確認し、client の `/readyz` は backend の `/health` を呼ぶ。**AWS の認証が無いと両方 Ready にならない**
