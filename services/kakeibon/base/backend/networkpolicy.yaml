@@ -1,0 +1,22 @@
+# kakeibon-backend に接続できる相手を、同じ Namespace の kakeibon-client だけにする。
+# backend は利用者の IP を X-Forwarded-For の右端から取り、回数制限と kappaas-auth のレート制限に使う（configmap.yaml の TRUSTED_PROXY_COUNT）。
+# 他の Pod から直接つながると X-Forwarded-For を自由に書けて、ログインの回数制限を避けられてしまう。
+# client の送り元のチェック（CSRF への備え）も通らなくなる
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kakeibon-backend
+  namespace: kakeibon
+spec:
+  podSelector:
+    matchLabels:
+      app: kakeibon-backend
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: kakeibon-client
+      ports:
+        - protocol: TCP
+          port: 8080
