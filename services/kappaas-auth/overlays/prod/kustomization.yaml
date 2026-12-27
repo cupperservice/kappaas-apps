@@ -13,3 +13,4 @@ patches:
   - path: patches/configmap-patch.yaml
   - path: patches/external-secrets-patch.yaml
   - path: patches/httpproxy-patch.yaml
+  - path: patches/valkey-sessions-patch.yaml
