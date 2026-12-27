@@ -13,3 +13,5 @@ data:
   TRUSTED_PROXY_COUNT: "1"
   # レート制限の回数を全 Pod で共有する（valkey.yaml）
   VALKEY_URL: "redis://valkey.kappaas-auth.svc.cluster.local:6379"
+  # サーバー側のセッション（/v1/sessions）を置く（valkey-sessions.yaml）。期限は既定（アイドル 1 日・絶対 30 日）
+  SESSION_VALKEY_URL: "redis://valkey-sessions.kappaas-auth.svc.cluster.local:6379"

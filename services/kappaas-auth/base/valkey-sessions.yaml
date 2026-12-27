@@ -1,0 +1,120 @@
+# サーバー側のセッション（/v1/sessions）を置く Valkey（docs/operations/kappaas-auth.md「セッション用の Valkey」）
+# 止まるとセッションの API が 503 になり、消えると利用者はログインし直しになるため、AOF でディスクに保存する。
+# レート制限の valkey.yaml とは、保存の設定も、上限に達したときの扱いも違うので分ける
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: valkey-sessions
+  namespace: kappaas-auth
+spec:
+  replicas: 1
+  serviceName: valkey-sessions
+  selector:
+    matchLabels:
+      app: valkey-sessions
+  template:
+    metadata:
+      labels:
+        app: valkey-sessions
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        # イメージの valkey ユーザー
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: valkey
+          image: valkey/valkey:9.2.2-alpine
+          # パスワードは設定せず、接続元を下の NetworkPolicy で絞る
+          args:
+            - valkey-server
+            - --dir
+            - /data
+            # 書き込みを毎秒ディスクに書き出す。故障で失うのは最後の 1 秒ほどのログインだけ
+            - --appendonly
+            - "yes"
+            - --appendfsync
+            - everysec
+            - --save
+            - ""
+            # セッションを勝手に消すとログアウトさせてしまうため、上限に達したら新しいログインのほうを失敗させる。
+            # 1 件は 2 KB ほどなので、64 MB で 3 万件ほど置ける
+            - --maxmemory
+            - 64mb
+            - --maxmemory-policy
+            - noeviction
+            - --protected-mode
+            - "no"
+          ports:
+            - containerPort: 6379
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          livenessProbe:
+            exec:
+              command: ["valkey-cli", "ping"]
+            periodSeconds: 30
+            timeoutSeconds: 3
+          readinessProbe:
+            exec:
+              command: ["valkey-cli", "ping"]
+            periodSeconds: 10
+            timeoutSeconds: 3
+  # openebs-hostpath はノードのディスクに置くため、Pod はこのボリュームのあるノードから動かない
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: openebs-hostpath
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: valkey-sessions
+  namespace: kappaas-auth
+spec:
+  selector:
+    app: valkey-sessions
+  type: ClusterIP
+  ports:
+    - port: 6379
+      targetPort: 6379
+---
+# kappaas-auth の Pod からだけ接続できるようにする
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: valkey-sessions
+  namespace: kappaas-auth
+spec:
+  podSelector:
+    matchLabels:
+      app: valkey-sessions
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: kappaas-auth
+      ports:
+        - protocol: TCP
+          port: 6379

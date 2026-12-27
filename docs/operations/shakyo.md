@@ -27,6 +27,10 @@ services/shakyo/
 - Namespace は Application の `CreateNamespace=true` で作られる
 - ログインは kappaas-auth を使う。kappaas-auth はインターネットに出ていないため、ブラウザからは呼ばず、shakyo-backend がクラスタ内の URL で呼ぶ。kappaas-auth の `KAPPAAS_SERVICES` と `networkpolicy.yaml` に shakyo を登録してある
 - 使えるのは、kappaas-auth のロール `shakyo:user`（Cognito のグループ）を持つ利用者だけ
+- ブラウザにはトークンを置かない。backend がログインで kappaas-auth のセッション（`/v1/sessions`、[kappaas-auth.md](kappaas-auth.md)「セッション用の Valkey」）を作り、ID だけを HttpOnly の Cookie `__Host-shakyo-session` に置く。アクセストークンは backend が取り直してメモリに覚える
+  - セッションは 1 日使わなければ切れ、ログインから最長 30 日で切れる。タブを閉じてもログインしたまま
+  - kappaas-auth のセッション用の Valkey が止まると、ログインも API も 503 になる
+  - client の `/api/*` は、書き込みの要求の `Origin` が自分のホストと違えば 403 を返す（CSRF への備え）
 - 筆跡と画像は kappaas-blob に置く。shakyo-backend は専用の ServiceAccount `shakyo-backend` で動き、`audience: kappaas-blob` の projected token（10 分で入れ替わる）を `/var/run/secrets/kappaas-blob/token` にマウントして送る。kappaas-blob の `BLOB_CLIENTS` と `networkpolicy.yaml` に shakyo-backend を登録してある
 
 | 項目 | 本番 | 開発 |
@@ -108,7 +112,7 @@ curl -sS -X PUT "$API/users/$ID/roles/shakyo" -H "Authorization: Bearer $TOKEN" 
   -H 'Content-Type: application/json' -d '{"roles":["user"]}' | jq .
 ```
 
-- ロールが変わったことが shakyo に伝わるのは、本人が次にログインしたとき、またはトークンを更新したとき
+- ロールが変わったことが shakyo に伝わるのは、本人が次にログインしたとき、または backend がアクセストークンを取り直したとき（15 分以内）
 - ロールを持っていない人がログインすると「shakyo を使う権限がありません」と出る
 
 ## イメージを更新する
