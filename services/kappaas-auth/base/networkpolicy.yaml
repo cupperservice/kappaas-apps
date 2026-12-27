@@ -25,6 +25,13 @@ spec:
           podSelector:
             matchLabels:
               app: shakyo-backend
+        # ログインに加えて、利用者の作成・ロールの設定（AUTH_CLIENTS）も呼ぶ
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kakeibon
+          podSelector:
+            matchLabels:
+              app: kakeibon-backend
       ports:
         - protocol: TCP
           port: 8080

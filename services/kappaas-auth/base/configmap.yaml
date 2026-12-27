@@ -15,3 +15,13 @@ data:
   VALKEY_URL: "redis://valkey.kappaas-auth.svc.cluster.local:6379"
   # サーバー側のセッション（/v1/sessions）を置く（valkey-sessions.yaml）。期限は既定（アイドル 1 日・絶対 30 日）
   SESSION_VALKEY_URL: "redis://valkey-sessions.kappaas-auth.svc.cluster.local:6379"
+  # 利用者の作成・ロールの設定（/v1/service-users）を呼ぶサービスの ServiceAccount token の検証（docs/operations/kappaas-auth.md「サービスから使う API」）
+  # iss は kubeadm の既定（開発・本番とも同じ値）。公開鍵は kube-apiserver から自分の SA token で取る
+  SA_ISSUER: "https://kubernetes.default.svc.cluster.local"
+  SA_JWKS_URL: "https://kubernetes.default.svc/openid/v1/jwks"
+  SA_JWKS_TOKEN_PATH: "/var/run/secrets/kubernetes.io/serviceaccount/token"
+  # kube-apiserver の証明書はクラスタの CA で発行されている
+  NODE_EXTRA_CA_CERTS: "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+  # 受け入れる呼び出し元。「サービス名=system:serviceaccount:<namespace>:<name>」をカンマ区切り。
+  # サービス名は KAPPAAS_SERVICES にあるもの。そのサービスのロールだけを触れる。足すときは networkpolicy.yaml にも書く
+  AUTH_CLIENTS: "kakeibon=system:serviceaccount:kakeibon:kakeibon-backend"

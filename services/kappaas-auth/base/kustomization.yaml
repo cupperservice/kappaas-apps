@@ -5,6 +5,7 @@ resources:
   - external-secrets.yaml
   - configmap.yaml
   - deployment.yaml
+  - serviceaccount.yaml
   - service.yaml
   - httpproxy.yaml
   - networkpolicy.yaml
