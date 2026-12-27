@@ -1,0 +1,13 @@
+# 本番のセッション用の Valkey は sirius に置く（docs/operations/kappaas-auth.md「セッション用の Valkey」）。
+# openebs-hostpath の PV はノードのディスクにあるので、そのノードが止まるとセッションの API が止まる。
+# spica は NVMe の不具合で繰り返し止まるため、いちばん長く安定して動いている sirius に固定する
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: valkey-sessions
+  namespace: kappaas-auth
+spec:
+  template:
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: sirius

@@ -9,8 +9,9 @@ kappaas-auth は、業務アプリが共通で使う認証・ユーザー管理�
 services/kappaas-auth/
 ├── base/                          両環境で共通
 │   ├── external-secrets.yaml      SecretStore と ExternalSecret（GHCR の PAT、トークンの鍵、client secret）
-│   ├── configmap.yaml             発行先のサービス・プロキシの段数など
+│   ├── configmap.yaml             発行先のサービス・プロキシの段数・サービスから使う API の呼び出し元など
 │   ├── deployment.yaml            ポート 8080、liveness /health・readiness /readyz、AWS 認証のサイドカー
+│   ├── serviceaccount.yaml        kappaas-auth 自身の SA（kube-apiserver の公開鍵を取る）
 │   ├── aws-certificate.yaml・aws-config.yaml   サイドカー用（aws-iam.md）
 │   ├── service.yaml               ClusterIP 8080
 │   ├── valkey.yaml                レート制限の回数を共有する Valkey（Deployment・Service・NetworkPolicy）
@@ -40,11 +41,12 @@ services/kappaas-auth/
 ## セッション用の Valkey
 
 ブラウザにトークンを置かないアプリ（今は shakyo）のために、kappaas-auth はサーバー側のセッション（`/v1/sessions`）を持つ。
-セッション（Cognito のリフレッシュトークンを暗号化したもの）は `valkey-sessions.yaml` の Valkey に置く。kakeibon が使う `/v1/auth/*` は、この Valkey を使わない。
+セッション（Cognito のリフレッシュトークンを暗号化したもの）は `valkey-sessions.yaml` の Valkey に置く。`/v1/auth/*`（管理者のログインなど）は、この Valkey を使わない。
 
 - 接続先は ConfigMap の `SESSION_VALKEY_URL`。接続できるのは kappaas-auth の Pod だけ（NetworkPolicy）
 - 期限：1 日使わなければ切れる。ログインから最長 30 日で切れる（変えるときは ConfigMap に `SESSION_IDLE_SECONDS`・`SESSION_ABSOLUTE_SECONDS` を秒で足す）
 - AOF でディスク（PVC `data-valkey-sessions-0`、`openebs-hostpath` の 1Gi）に毎秒書き出す。Pod を作り直してもセッションは残る
+- 本番は sirius に固定する（`overlays/prod/patches/valkey-sessions-patch.yaml` の nodeSelector）。spica は NVMe の不具合で繰り返し止まるため。ほかのノードに移すときは、下の「置くノードを変える」
 - **止まっている間は、セッションの API が 503 になる**（shakyo のログイン・保存・読み込みができない）。kappaas-auth のログに `[Valkey] session store unavailable` / `[Valkey] session store recovered` が出る。`/readyz` には影響しない
 - 上限（64 MB、3 万件ほど）に達すると、古いセッションを消さずに新しいログインを 503 にする
 
@@ -72,6 +74,34 @@ kubectl --context prod get pv | grep valkey-sessions
 kubectl --context prod delete pv <古い PV の名前>
 ```
 
+### 置くノードを変える
+
+nodeSelector を変えても、PV が前のノードにあるので、新しい Pod は Pending のままになる。PVC を作り直す。**セッションはすべて消え、利用者はログインし直しになる**。
+
+```bash
+# 1. nodeSelector を変えた変更が同期され、valkey-sessions-0 が Pending になっていることを確かめる
+kubectl --context prod -n kappaas-auth get pod valkey-sessions-0 -o wide
+kubectl --context prod -n kappaas-auth get pvc data-valkey-sessions-0 -o jsonpath='{.spec.volumeName}{"\n"}'   # 古い PV の名前を控える
+
+# 2. PVC と Pod を消す。StatefulSet が新しいノードに PVC と Pod を作る
+kubectl --context prod -n kappaas-auth delete pvc data-valkey-sessions-0 --wait=false
+kubectl --context prod -n kappaas-auth delete pod valkey-sessions-0
+kubectl --context prod -n kappaas-auth get pod,pvc -o wide | grep valkey-sessions   # 新しいノードで Running・Bound
+
+# 3. 古い PV（Retain なので Released で残る）を消す。前のノードのディレクトリ（/var/openebs/local/<PV の名前>）も、そのノードで消してよい
+kubectl --context prod delete pv <古い PV の名前>
+```
+
+## サービスから使う API
+
+自分の登録画面を持つアプリ（今は kakeibon）は、そのアプリのサーバーから利用者を作り（`POST /v1/service-users`）、自分のアプリのロールを付け外しする（`PUT /v1/service-users/{id}/roles`）。
+
+- 認証は、呼び出し元 Pod の projected ServiceAccount token（audience `kappaas-auth`）。kappaas-blob と同じ方式（[kappaas-blob.md](kappaas-blob.md)「認証」）
+- 受け入れる呼び出し元は ConfigMap の `AUTH_CLIENTS`（`サービス名=system:serviceaccount:<namespace>:<name>`）。サービス名は `KAPPAAS_SERVICES` にあるもの
+- 呼び出し元が触れるのは、自分のアプリのロールだけ。既にいる利用者のパスワードは変えられず、利用者の削除もできない
+- 公開鍵は kube-apiserver の `/openid/v1/jwks` から、kappaas-auth 自身の SA（`serviceaccount.yaml`）の token で取る。取れない間は、この API が 503 になる（ログインには影響しない）
+- `AUTH_CLIENTS` を空にすると、どのアプリにも使わせない（403）
+
 ## 公開方法
 
 インターネットには公開しない。各アプリの**サーバー側**から、クラスタ内の URL で呼ぶ（ブラウザから直接は呼ばない）。
@@ -82,7 +112,7 @@ kubectl --context prod delete pv <古い PV の名前>
 | LAN からの入口（管理用） | `https://kappaas-auth.local` | `https://kappaas-auth-dev.local` |
 | アプリから | クラスタ内の URL | ← |
 
-- 接続できるのは、Contour の Envoy と `networkpolicy.yaml` に書いたアプリだけ（今は shakyo-backend。[shakyo.md](shakyo.md)）
+- 接続できるのは、Contour の Envoy と `networkpolicy.yaml` に書いたアプリだけ（今は shakyo-backend と kakeibon-backend。[shakyo.md](shakyo.md)・[kakeibon.md](kakeibon.md)）
 - 後からインターネットに公開しても issuer は変えない。変えると、全アプリの検証の設定を同時に変えることになる
 
 ## 初めて入れる（開発）
@@ -179,6 +209,7 @@ kubectl --context dev -n kappaas-auth rollout restart deploy/kappaas-auth
 1. kappaas-auth リポジトリの `cloudformation/cognito.yaml` にグループ（`<サービス>:<ロール>`）を足し、スタックを更新する
 2. `services/kappaas-auth/base/configmap.yaml` の `KAPPAAS_SERVICES` にサービス名を足す（カンマ区切り）
 3. `services/kappaas-auth/base/networkpolicy.yaml` の `from` に、そのアプリのサーバーの Namespace と Pod を足す
+   - 利用者の作成・ロールの設定もさせるときは、`AUTH_CLIENTS` にそのアプリの ServiceAccount を足し、アプリの Pod に audience `kappaas-auth` の projected token をマウントする（上の「サービスから使う API」）
 4. アプリ側では、次のように使う
    - 呼び出し先は `http://kappaas-auth.kappaas-auth.svc.cluster.local:8080/v1`、公開鍵は同じホストの `/.well-known/jwks.json`
    - トークンの `iss`（上の issuer）と `aud`（サービス名）を検証する

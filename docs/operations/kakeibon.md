@@ -9,16 +9,16 @@ kakeibon（家計簿アプリ）のマニフェストは `services/kakeibon/` �
 services/kakeibon/
 ├── base/                         両環境で共通
 │   ├── kustomization.yaml
-│   ├── external-secrets.yaml     SecretStore と ExternalSecret（GHCR の PAT、JWT の署名鍵）
+│   ├── external-secrets.yaml     SecretStore と ExternalSecret（GHCR の PAT）
 │   ├── backend/                  ConfigMap・Deployment・Service・ServiceAccount、AWS 認証のサイドカー用（aws-certificate.yaml・aws-config.yaml）
 │   └── client/                   ConfigMap・Deployment・HTTPProxy・Service
 └── overlays/
     ├── prod/patches/             本番の値
     │   ├── backend/aws-config-patch.yaml   IAM Roles Anywhere の ARN
-    │   ├── backend/configmap-patch.yaml    S3 バケット・DynamoDB テーブル
-    │   ├── client/httpproxy-patch.yaml     LAN 内のホスト名
-    │   └── external-secrets-patch.yaml     JWT の署名鍵の取得元
-    └── dev/                      開発の値（上と同じものに加えて、replicas 1 の deployment-patch と TLS 証明書）
+    │   ├── backend/configmap-patch.yaml    S3 バケット・DynamoDB テーブル・kappaas-auth の issuer
+    │   ├── client/httpproxy-patch.yaml     LAN 内のホスト名（HTTPS）
+    │   └── ../kakeibon-client-tls.yaml     LAN 内のホスト名のサーバー証明書
+    └── dev/                      開発の値（上と同じものに加えて、replicas 1 の deployment-patch）
 ```
 
 - `base/external-secrets.yaml` は `.gitignore` の `secrets.yaml` に掛からない名前にしている
@@ -28,13 +28,16 @@ services/kakeibon/
 |---|---|---|
 | DynamoDB | `kakeibon-prod` | `kakeibon-dev` |
 | S3 | `kakeibo-data-bucket`（`S3_USER_BUCKET_NAME` も設定されているが使っていない） | `kakeibo-data-bucket-dev` |
-| JWT（Secrets Manager） | `kakeibon/jwt-secret` | `kakeibon-dev/jwt-secret` |
+| kappaas-auth の issuer（`KAPPAAS_ISSUER`） | `https://auth.kappa-as.com` | `https://kappaas-auth-dev.local` |
 | IAM ロール（サイドカー） | `KakeibonBackendRole` | `KakeibonBackendDevRole` |
-| LAN 内のホスト名 | `http://kakeibon.local`（192.168.3.120） | `https://kakeibon-dev.local`（192.168.3.121。HTTP は HTTPS にリダイレクト。証明書は k8s-ca で発行した `overlays/dev/kakeibon-client-tls.yaml`） |
+| LAN 内のホスト名 | `https://kakeibon.local`（192.168.3.120。HTTP は HTTPS にリダイレクト。証明書は k8s-ca で発行した `overlays/prod/kakeibon-client-tls.yaml`） | `https://kakeibon-dev.local`（192.168.3.121。HTTP は HTTPS にリダイレクト。証明書は k8s-ca で発行した `overlays/dev/kakeibon-client-tls.yaml`） |
 | 外部公開 | Cloudflare Tunnel（https://kakeibon.kappa-as.com） | なし |
 | 同期するもの | `release` の `overlays/prod` | `dev` の `overlays/dev` |
 
 - kakeibon-backend は Pod 内のサイドカー（aws_signing_helper）で IAM ロールを引き受けて DynamoDB / S3 / SES を使う（[aws-iam.md](aws-iam.md)）
+- ログインは kappaas-auth（[kappaas-auth.md](kappaas-auth.md)）。backend が BFF として kappaas-auth のセッションを作り、ブラウザにはセッション ID だけを HttpOnly・Secure の Cookie（`__Host-kakeibon-session`）で渡す。Secure なので、HTTP で開くとログインできない
+- backend は専用の ServiceAccount `kakeibon-backend` で動き、audience `kappaas-auth` の projected token（`/var/run/secrets/kappaas-auth/token`）で kappaas-auth のサービス用の API（利用者の作成・kakeibon のロールの設定）を呼ぶ。kappaas-auth 側の許可は `services/kappaas-auth/base/configmap.yaml` の `AUTH_CLIENTS` と `networkpolicy.yaml`
+- 利用者・ロールは kappaas-auth が持つ（Cognito のグループ `kakeibon:user`・`kakeibon:admin`）。既存のユーザーの移行は kakeibon リポジトリの `docs/kappaas-auth-migration.md`
 - backend の `/readyz` は DynamoDB への疎通を確認し、client の `/readyz` は backend の `/health` を呼ぶ。**AWS の認証が無いと両方 Ready にならない**
 - 以前のマニフェストの置き場所だった kakeibon-apps リポジトリは、どちらのクラスタからも参照されない（変更しても反映されない）
 
@@ -46,5 +49,5 @@ services/kakeibon/
 
 ## 環境ごとの値を変える
 
-- テーブル・バケット・JWT・ホスト名は `overlays/<env>/patches/` を変える
+- テーブル・バケット・kappaas-auth の issuer・ホスト名は `overlays/<env>/patches/` を変える
 - テーブル・バケットを変えるときは、`aws/rolesanywhere.yaml` の `KakeibonTableArn` / `KakeibonBucketArns` / `KakeibonObjectArns` も変えてスタックを更新する（権限が無いと Ready にならない）

@@ -1,4 +1,7 @@
 # LAN 内のホスト名（Mac の /etc/hosts に MetalLB の IP で登録する）
+# HTTPS にする（Contour が TLS を終端。証明書は kakeibon-client-tls.yaml）。ログインの Cookie は Secure（__Host-）なので、HTTP では受け取られない。
+# HTTP でのアクセスは Contour が HTTPS にリダイレクトする
+# 外からは Cloudflare Tunnel の https://kakeibon.kappa-as.com（cloudflared が client の Service に直接つなぐので、この HTTPProxy は通らない）
 apiVersion: projectcontour.io/v1
 kind: HTTPProxy
 metadata:
@@ -7,3 +10,5 @@ metadata:
 spec:
   virtualhost:
     fqdn: kakeibon.local
+    tls:
+      secretName: kakeibon-client-tls
