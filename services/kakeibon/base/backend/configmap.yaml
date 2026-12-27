@@ -13,3 +13,7 @@ data:
   KAPPAAS_AUTH_URL: "http://kappaas-auth.kappaas-auth.svc.cluster.local:8080"
   # deployment.yaml でマウントする projected token
   KAPPAAS_AUTH_TOKEN_PATH: "/var/run/secrets/kappaas-auth/token"
+  # 利用者の IP は X-Forwarded-For の右端（client の前の Envoy・cloudflared が付けた値）で決める。
+  # 回数制限と、kappaas-auth のレート制限に渡す IP に使う。ないと全員が client の Pod の IP になり、制限を全員で共有してしまう。
+  # 右端を偽れないよう、backend には client からしか接続させない（networkpolicy.yaml）
+  TRUSTED_PROXY_COUNT: "1"
