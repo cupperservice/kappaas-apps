@@ -1,0 +1,8 @@
+# 画面の CSP（img-src）に足す画像の取得元。backend が出す S3 の署名付き URL のオリジン（バケットは backend の S3_DATA_BUCKET_NAME）
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kakeibon-client-config
+  namespace: kakeibon
+data:
+  IMAGE_ORIGINS: "https://kakeibo-data-bucket-dev.s3.ap-northeast-1.amazonaws.com"
