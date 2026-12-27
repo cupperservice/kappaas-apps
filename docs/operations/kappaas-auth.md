@@ -14,6 +14,7 @@ services/kappaas-auth/
 │   ├── aws-certificate.yaml・aws-config.yaml   サイドカー用（aws-iam.md）
 │   ├── service.yaml               ClusterIP 8080
 │   ├── valkey.yaml                レート制限の回数を共有する Valkey（Deployment・Service・NetworkPolicy）
+│   ├── valkey-sessions.yaml       サーバー側のセッションを置く Valkey（StatefulSet・PVC・Service・NetworkPolicy）
 │   ├── httpproxy.yaml             Contour の HTTPProxy（ホスト名は overlays）
 │   └── networkpolicy.yaml         接続できる相手（Contour の Envoy と、利用するアプリ）
 └── overlays/{prod,dev}/           環境ごとの値（User Pool・issuer・鍵の取得元・ARN・ホスト名）、TLS 証明書。開発は replicas 1
@@ -35,6 +36,41 @@ services/kappaas-auth/
 - レート制限の回数は Valkey（`valkey.yaml`）に置き、全 Pod で共有する。接続できるのは kappaas-auth の Pod だけ（NetworkPolicy）
   - Valkey が止まってもログインは止まらない。その間は Pod ごとに数え、戻ると共有を再開する（kappaas-auth のログに `[Valkey] unavailable` / `[Valkey] recovered` が出る）。`/readyz` には影響しない
   - 回数は永続化しないので、Valkey が再起動すると 0 に戻る
+
+## セッション用の Valkey
+
+ブラウザにトークンを置かないアプリ（今は shakyo）のために、kappaas-auth はサーバー側のセッション（`/v1/sessions`）を持つ。
+セッション（Cognito のリフレッシュトークンを暗号化したもの）は `valkey-sessions.yaml` の Valkey に置く。kakeibon が使う `/v1/auth/*` は、この Valkey を使わない。
+
+- 接続先は ConfigMap の `SESSION_VALKEY_URL`。接続できるのは kappaas-auth の Pod だけ（NetworkPolicy）
+- 期限：1 日使わなければ切れる。ログインから最長 30 日で切れる（変えるときは ConfigMap に `SESSION_IDLE_SECONDS`・`SESSION_ABSOLUTE_SECONDS` を秒で足す）
+- AOF でディスク（PVC `data-valkey-sessions-0`、`openebs-hostpath` の 1Gi）に毎秒書き出す。Pod を作り直してもセッションは残る
+- **止まっている間は、セッションの API が 503 になる**（shakyo のログイン・保存・読み込みができない）。kappaas-auth のログに `[Valkey] session store unavailable` / `[Valkey] session store recovered` が出る。`/readyz` には影響しない
+- 上限（64 MB、3 万件ほど）に達すると、古いセッションを消さずに新しいログインを 503 にする
+
+```bash
+kubectl --context prod -n kappaas-auth get statefulset,pod,pvc -l app=valkey-sessions
+kubectl --context prod -n kappaas-auth get pvc data-valkey-sessions-0
+```
+
+### PV のあるノードが戻らないとき
+
+`openebs-hostpath` の PV はノードのディスクにあるため、そのノードが故障すると Pod は他のノードで動けず Pending のままになる。
+ノードが戻らないときは、ボリュームを作り直す。**セッションはすべて消え、利用者はログインし直しになる**（データは失ってもよい設計）。
+
+```bash
+# 1. どのノードの PV かを確かめる
+kubectl --context prod -n kappaas-auth get pvc data-valkey-sessions-0 -o jsonpath='{.spec.volumeName}{"\n"}'
+kubectl --context prod get pv <上の名前> -o jsonpath='{.spec.nodeAffinity}{"\n"}'
+
+# 2. PVC と Pod を消す。StatefulSet が別のノードに新しい PVC と Pod を作る
+kubectl --context prod -n kappaas-auth delete pvc data-valkey-sessions-0 --wait=false
+kubectl --context prod -n kappaas-auth delete pod valkey-sessions-0
+
+# 3. StorageClass が Retain なので、古い PV は Released で残る。ノードを外したあとで消す
+kubectl --context prod get pv | grep valkey-sessions
+kubectl --context prod delete pv <古い PV の名前>
+```
 
 ## 公開方法
 
