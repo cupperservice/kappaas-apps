@@ -2,6 +2,18 @@
 
 **[Mac]** = kubectl を使う端末、**[node]** = 対象のノードに SSH。
 
+## ノードの状態をまとめて調べる
+
+```bash
+# [Mac] 読み取りだけ。省略すると prod と dev の両方
+python3 tools/nodes/check-nodes.py
+python3 tools/nodes/check-nodes.py prod --ssh    # SSH して NVMe の割り込み抜け（completion polled）も調べる
+```
+
+- 調べるもの: Ready などの状態・cordon・taint、そのノードの Pod、apiserver と etcd（ノードごとの `/readyz`）、CPU 周波数・SMC の温度・ファン（下の「SMC による CPU の強制減速」）、load・メモリ・ディスク・時計・起動からの時間
+- 終了コードは 0 = 正常、1 = 注意あり、2 = 異常あり。1 時間以内の再起動は「注意」になる
+- API が応答しないときも、ノードの IP に直接つないで調べる。ノードや IP を変えたら、スクリプトの `NODES` も直す
+
 ## etcd の状態を見る（本番）
 
 ```bash
