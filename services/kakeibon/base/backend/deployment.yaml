@@ -77,7 +77,7 @@ spec:
               mountPath: /opt/bin
       containers:
         - name: backend
-          image: ghcr.io/cupperservice/kakeibon-backend:c877fd8a66f3212158abb24793a76fda9a6001b5
+          image: ghcr.io/cupperservice/kakeibon-backend:b9bad9fdf9f6ebeae5407e6ab94d19b947066eef
           # 乗っ取られたときの被害を小さくする。イメージの node ユーザー（UID 1000）で動かし、ファイルは書き換えさせない
           # （アプリはディスクに書かない）。イメージ側が root のままでも、ここで UID を指定しているので root では動かない
           securityContext:
