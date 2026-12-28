@@ -17,7 +17,7 @@ spec:
         - name: kakeibon-ghcr-secret
       containers:
         - name: client
-          image: ghcr.io/cupperservice/kakeibon-client:8400ad8c5a55282c8336ff5f679016c8622681d4
+          image: ghcr.io/cupperservice/kakeibon-client:8c89e449001f3ca918320879a4d183de84f3d761
           # 乗っ取られたときの被害を小さくする。イメージの node ユーザー（UID 1000）で動かし、ファイルは書き換えさせない
           # （アプリはディスクに書かない）。イメージ側が root のままでも、ここで UID を指定しているので root では動かない
           securityContext:
