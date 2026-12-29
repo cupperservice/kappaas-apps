@@ -340,6 +340,8 @@ grep MHz /proc/cpuinfo        # 今も遅ければ上の SMC を疑う
 | 2026-11-02 | （1 台） | 操作できなくなった | 再起動 | 原因は未特定。SMC と同じ症状だった可能性がある |
 | 2026-12-06 | spica | 01:30 UTC 頃から固まった。ping と 22 番ポートは応答するが SSH でログインできず、kube-apiserver（6443）は閉じていた。01:36 に NotReady | 電源ボタン長押しで停止 → 電源ケーブルを抜いて SMC リセット → 起動（02:04 UTC）で復旧 | 下の「2026-12-06・07 の spica」 |
 | 2026-12-06〜07 | spica | 12:10 UTC 頃から同じ症状。約 13.5 時間後（12-07 01:36 UTC）に再起動なしで自然に戻った | spica だけカーネルを 7.0.0-43 に戻した（12-07 09:31 UTC） | 同上。Slack に 21:21・09:31（JST、12 時間ごとの再通知）の通知 |
+| 2026-12-28 | spica | 05:03 JST 頃に NotReady。ping は通るが kubelet が止まった | 再起動（15:07 JST） | 起動から約 17 時間後。前回の起動のログは未確認で、NVMe の件かは確定していない |
+| 2026-12-29 | spica | 15:02 JST から約 2 分、ディスクの書き込みが止まり NotReady | なし（自然に戻った）。そのあと NVMe の時間切れを 5 秒に短縮 | 下の「2026-12-29 の spica」 |
 
 #### 2026-12-06・07 の spica（カーネル 7.0.0-44 と Apple の NVMe）
 
@@ -354,7 +356,7 @@ grep MHz /proc/cpuinfo        # 今も遅ければ上の SMC を疑う
 - 他のノードとの違い: 同じ -44 でも sirius（NVMe だが Apple 製ではない `Viper VP4300L`）・capella（NVMe ではない `APPLE SSD SM0512`、sda）では `completion polled` は 0 回
 - 2 回しか起きていないので、SSD の故障が重なった可能性は残る。ただし 12-07 の SMART では、spica の SSD は健全だった（エラー 0・寿命の消費 10%。上の「SSD の健康状態」）
 
-**対処（12-07）**: spica だけ -43 で起動するようにした。
+**対処（12-07）**: spica だけ -43 で起動するようにした（その後 -43 でも起きたため、12-27 に固定をやめた。今の対処は下の「2026-12-29 の spica」）。
 
 ```bash
 # [spica] -43 を自動削除されないように固定し、GRUB の既定を -43 にする
@@ -377,3 +379,32 @@ sudo update-grub
 - Prometheus のアラート（KubeNodeNotReady・KubeletInstanceUnreachable・TargetDown など）が Slack に届いた。止まっている間は `repeat_interval: 12h` で 12 時間ごとに再通知される
 
 **その他（1 回目の直前の起動）**: その日の 00:35 UTC に全台を手動で停止・起動していた。その起動で **spica だけ本体の時計（RTC）が 2026-09-16 になっていた**（約 80 日遅れ）。起動直後に kubelet が失敗し、00:50 に chrony が時計を進めて直した（Pod の再起動の欄に「80d ago」と出たのはこのため）。sirius・capella はずれておらず、その後の spica の起動（02:04・12-07 09:31）でもずれていない。NVMe の件との関係は不明。全台を停止・起動したときに時計がずれていないか（`sudo journalctl -b 0 | grep chronyd` に `wrong by` が出ないか）を見る
+
+#### 2026-12-29 の spica（-48 でも再発、時間切れを短縮）
+
+12-06・07 と同じ NVMe の割り込み抜け。-43 でも起きたため、12-27 に -43 への固定をやめて -48 + `pcie_aspm=off` で起動していたが、防げなかった。
+
+| 時刻（JST） | 内容 |
+| ---- | ---- |
+| 12-28 15:07 | 起動 |
+| 12-29 15:02:15 | etcd の書き込み（fdatasync）が止まり、2 分 0 秒かかった（30 秒の時間切れ 4 回分とみられる） |
+| 15:03 頃 | NotReady。kube-apiserver が liveness probe の失敗で再起動 |
+| 15:04:43 | Ready に戻った |
+
+- `completion polled` は spica が 6 回、sirius・capella は 0 回（3 台とも -48）
+- 同じ時間帯に、sirius の csi-smb-controller と Grafana のサイドカーのコンテナも再起動した（API が一時的に不安定になったためとみられる）
+
+**緩和策（12-29）**: NVMe の時間切れを 30 秒から 5 秒に短くした。割り込み抜けは防げないが、停止が短くなり NotReady を避けられる見込み（効果は確認中）。
+
+```bash
+# [spica] 再起動すると 30 秒に戻るので、恒久化するまでは起動のたびに設定する
+echo 5000 | sudo tee /sys/block/nvme0n1/queue/io_timeout     # 単位はミリ秒。戻すときは 30000
+cat /sys/block/nvme0n1/queue/io_timeout                      # 5000
+```
+
+効果は `python3 tools/nodes/check-nodes.py prod --ssh` の、spica の「NVMe の割り込み抜け」（12-29 の時点で 6 回）と「Ready」で見る。
+
+- 回数が増えても Ready が続いている: 効いている。カーネルの起動オプション `nvme_core.io_timeout=5`（単位は秒）で恒久化する
+- 回数が増えて NotReady にもなった: 5 秒でも足りない。SSD の交換を急ぐ
+
+**根本対策（未実施）**: SSD を Apple 製以外の NVMe に交換する（同じ -48 の sirius の `Viper VP4300L` では起きていない）。カーネルを -42 に戻す手もあるが、セキュリティの更新が止まるので、交換までのつなぎとする。
