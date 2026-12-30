@@ -1,0 +1,15 @@
+# お試しの計測（shakyo_trial_events_total）を Prometheus に集める。見方は docs/operations/shakyo.md「お試しの計測を見る」
+# Service の backend には 9464 を足さず、Pod を直接読む
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: shakyo-backend
+  namespace: shakyo
+spec:
+  selector:
+    matchLabels:
+      app: shakyo-backend
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
