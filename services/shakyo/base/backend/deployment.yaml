@@ -78,7 +78,7 @@ spec:
       containers:
         - name: backend
           # タグは shakyo リポジトリの backend/ のツリーハッシュ（docs/operations/shakyo.md「イメージを更新する」）
-          image: ghcr.io/cupperservice/shakyo-backend:d861068eca172d5271af89b530f9e3a7e5d04afd
+          image: ghcr.io/cupperservice/shakyo-backend:66501fefc0c12b951576bb82379035f0e69e7ae9
           # 乗っ取られたときの被害を小さくする。イメージの node ユーザー（UID 1000）で動かし、ファイルは書き換えさせない
           # （アプリはディスクに書かない）。イメージ側が root のままでも、ここで UID を指定しているので root では動かない
           securityContext:
@@ -93,6 +93,9 @@ spec:
               type: RuntimeDefault
           ports:
             - containerPort: 8080
+            # Prometheus だけが読む（podmonitor.yaml）。外からの要求が届く 8080 には /metrics を出さない
+            - name: metrics
+              containerPort: 9464
           envFrom:
             - configMapRef:
                 name: shakyo-backend-config

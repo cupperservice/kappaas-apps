@@ -1,4 +1,4 @@
-# shakyo-backend に接続できる相手を、同じ Namespace の shakyo-client だけにする。
+# shakyo-backend の API（8080）に接続できる相手を、同じ Namespace の shakyo-client だけにする。
 # backend は利用者の IP を X-Forwarded-For の右端から取り、kappaas-auth のレート制限に渡す（TRUSTED_PROXY_COUNT）。
 # 他の Pod から直接つながると X-Forwarded-For を自由に書けて、ログインの回数制限を避けられてしまう
 apiVersion: networking.k8s.io/v1
@@ -19,3 +19,14 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
+    # 計測（9464 の /metrics）は、monitoring の Prometheus だけが読める
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 9464

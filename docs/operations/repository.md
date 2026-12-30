@@ -50,7 +50,7 @@ services/kappaas-blob/        blob サービス kappaas-blob（operations/kappaa
 
 bootstrap/                    クラスタ構築時に kubectl apply するもの（setup/06-gitops.md）
 aws/rolesanywhere.yaml        IAM Roles Anywhere の CloudFormation テンプレート（operations/aws-iam.md）
-tools/                        作業用のスクリプト（DynamoDB のコピーなど）
+tools/                        作業用のスクリプト（DynamoDB のコピー・ノードの状態の確認など）
 ```
 
 ### overlays・patches の決まり
