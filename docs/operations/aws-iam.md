@@ -29,7 +29,7 @@ cert-manager の CA（ClusterIssuer k8s-ca、CN k8s-on-prem-ca）＝ IAM Roles A
 | shakyo-backend | `shakyo-backend` | `ShakyoBackendRole` / `ShakyoBackendDevRole` | その環境の DynamoDB テーブル（shakyo リポジトリの `cloudformation/`）。筆跡と画像は kappaas-blob |
 | kappaas-auth | `kappaas-auth` | `KappaasAuthRole` / `KappaasAuthDevRole` | その環境の Cognito User Pool の管理 API（kappaas-auth リポジトリの `cloudformation/cognito.yaml` の管理ポリシー） |
 | kappaas-blob | `kappaas-blob` | `KappaasBlobRole` / `KappaasBlobDevRole` | その環境のバケットの読み書き（kappaas-blob リポジトリの `cloudformation/s3.yaml` の管理ポリシー） |
-| kappaas-mail-sender | `kappaas-mail-sender` | `KappaasMailSenderRole` / `KappaasMailSenderDevRole` | SES の送信（送信元 `noreply@kappa-as.com` だけ） |
+| kappaas-mail-sender | `kappaas-mail-sender` | `KappaasMailSenderRole` / `KappaasMailSenderDevRole` | SES の送信（送信元 `noreply@kappa-as.com` だけ）と、不達の通知のキュー（SQS）の読み取り |
 
 - トラストアンカー・ロール・プロファイルは CloudFormation のスタック（[aws/rolesanywhere.yaml](../../aws/rolesanywhere.yaml)、環境ごとに `kappaas-<env>-rolesanywhere`）で作る。作り方は [setup/06-gitops.md](../setup/06-gitops.md) の 4
 - ロールの信頼ポリシーは「その環境のトラストアンカー（`aws:SourceArn`）」かつ「証明書の CN」が条件。同じ CA の別の証明書では引き受けられない
@@ -97,6 +97,7 @@ aws cloudformation deploy --region ap-northeast-1 --stack-name kappaas-<env>-rol
 - 本番のスタックの変更は、本番の external-secrets・kakeibon・kappaas-auth・shakyo・kappaas-blob に影響する。差分を `aws cloudformation deploy --no-execute-changeset` と `describe-change-set` で確認してから実行する
 - どちらのスタックも Cognito のスタック `kappaas-auth-<env>` の管理ポリシーを参照する。無いと更新が失敗するので、先に作る（[kappaas-auth.md](kappaas-auth.md)）
 - どちらのスタックもバケットのスタック `kappaas-blob-s3-<env>` の管理ポリシーも参照する。同じく先に作る（[kappaas-blob.md](kappaas-blob.md)）
+- どちらのスタックも不達の通知のスタック `kappaas-mail-sender-ses-<env>` の管理ポリシーも参照する。同じく先に作る（[kappaas-mail-sender.md](kappaas-mail-sender.md)）
 
 ## AWS を使うものを新しく足す
 

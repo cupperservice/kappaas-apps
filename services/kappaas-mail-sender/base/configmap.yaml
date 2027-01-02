@@ -7,7 +7,8 @@ data:
   AWS_REGION: "ap-northeast-1"
   PORT: "8080"
   METRICS_PORT: "9464"
-  # 送信元のアドレス（全サービスで共通）。aws/rolesanywhere.yaml の KappaasMailSenderRole の ses:FromAddress と合わせる
+  # 不達の通知に使う SES_CONFIGURATION_SET・FEEDBACK_QUEUE_URL は環境ごと（overlays/<env>/patches/configmap-patch.yaml）。無いと起動しない
+  # 送信元のアドレス（全サービスで共通）。kappaas-mail-sender リポジトリの cloudformation/ses-feedback.yaml の SenderAddress と合わせる
   MAIL_FROM_ADDRESS: "noreply@kappa-as.com"
   # 送信数と依頼の番号を Pod で共有する（valkey.yaml）
   VALKEY_URL: "redis://valkey:6379"
@@ -19,15 +20,19 @@ data:
   # kube-apiserver の証明書はクラスタの CA で発行されている
   NODE_EXTRA_CA_CERTS: "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
   # 受け入れる呼び出し元と、送信元の表示名・送信数の上限。足すときは networkpolicy.yaml にも書く。
-  # SES の送信枠は kakeibon・Cognito と共用なので、悪用されても他のメールを止めない大きさにする
+  # SES の送信枠と不達率は kakeibon・Cognito と共用なので、悪用されても他のメールを止めない大きさにする。
+  # 不達・苦情が 24 時間に dailyBounceLimit・dailyComplaintLimit に達すると、そのサービスの送信を止める
   MAIL_CLIENTS: |
     [
       {
         "service": "shakyo",
         "subject": "system:serviceaccount:shakyo:shakyo-backend",
         "fromName": "shakyo",
+        "hourlyLimit": 30,
         "dailyLimit": 200,
         "recipientHourlyLimit": 5,
-        "recipientDailyLimit": 10
+        "recipientDailyLimit": 10,
+        "dailyBounceLimit": 5,
+        "dailyComplaintLimit": 2
       }
     ]

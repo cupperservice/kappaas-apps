@@ -8,4 +8,5 @@ resources:
 # patches/<base のパス>-patch.yaml
 patches:
   - path: patches/aws-config-patch.yaml
+  - path: patches/configmap-patch.yaml
   - path: patches/deployment-patch.yaml

@@ -58,7 +58,7 @@ kubectl --context dev -n monitoring port-forward svc/kube-prometheus-stack-prome
 
 Alertmanager が Slack（Incoming Webhook）に送る。設定は `values.yaml` の `alertmanager.config`。
 
-- ルールは chart の標準のもの（`KubeNodeNotReady`・`TargetDown`・`KubePodCrashLooping` など）と、SMC の誤動作の検知（`additionalPrometheusRulesMap`、[nodes.md](nodes.md) の「SMC による CPU の強制減速」）
+- ルールは chart の標準のもの（`KubeNodeNotReady`・`TargetDown`・`KubePodCrashLooping` など）と、SMC の誤動作の検知（`additionalPrometheusRulesMap`、[nodes.md](nodes.md) の「SMC による CPU の強制減速」）、kappaas-mail-sender の送信の停止（`services/kappaas-mail-sender/base/prometheusrule.yaml`、[kappaas-mail-sender.md](kappaas-mail-sender.md)）
 - 送らないもの: `Watchdog`（常に発火している生存確認）・`InfoInhibitor`・severity が `none`・`info` のもの
 - 同じアラート名・同じ instance をまとめて送る。発火中は 12 時間ごとに再送し、解消したら `[RESOLVED]` を送る
 - タイトルに `prod`・`dev` が付く（`prometheusSpec.externalLabels.cluster`）
