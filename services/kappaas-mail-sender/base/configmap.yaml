@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kappaas-mail-sender-config
+  namespace: kappaas-mail-sender
+data:
+  AWS_REGION: "ap-northeast-1"
+  PORT: "8080"
+  METRICS_PORT: "9464"
+  # 送信元のアドレス（全サービスで共通）。aws/rolesanywhere.yaml の KappaasMailSenderRole の ses:FromAddress と合わせる
+  MAIL_FROM_ADDRESS: "noreply@kappa-as.com"
+  # 送信数と依頼の番号を Pod で共有する（valkey.yaml）
+  VALKEY_URL: "redis://valkey:6379"
+  # 呼び出し元の ServiceAccount token の検証（docs/operations/kappaas-mail-sender.md「認証」）
+  # iss は kubeadm の既定（開発・本番とも同じ値）。公開鍵は、自分の SA token を付けて kube-apiserver から取る
+  SA_ISSUER: "https://kubernetes.default.svc.cluster.local"
+  SA_JWKS_URL: "https://kubernetes.default.svc/openid/v1/jwks"
+  SA_JWKS_TOKEN_PATH: "/var/run/secrets/kubernetes.io/serviceaccount/token"
+  # kube-apiserver の証明書はクラスタの CA で発行されている
+  NODE_EXTRA_CA_CERTS: "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+  # 受け入れる呼び出し元と、送信元の表示名・送信数の上限。足すときは networkpolicy.yaml にも書く。
+  # SES の送信枠は kakeibon・Cognito と共用なので、悪用されても他のメールを止めない大きさにする
+  MAIL_CLIENTS: |
+    [
+      {
+        "service": "shakyo",
+        "subject": "system:serviceaccount:shakyo:shakyo-backend",
+        "fromName": "shakyo",
+        "dailyLimit": 200,
+        "recipientHourlyLimit": 5,
+        "recipientDailyLimit": 10
+      }
+    ]

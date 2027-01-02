@@ -21,7 +21,7 @@ applications/                 root-app が同期する Application（Argo CD の
     └── patches/<base のファイル名>-patch.yaml   ブランチ・環境ごとの values を足す
 
 argocd-config/
-├── applications/             業務アプリの Application（app-kakeibon・app-weather-forecast・app-kappaas-auth・app-kappaas-blob）
+├── applications/             業務アプリの Application（app-kakeibon・app-weather-forecast・app-kappaas-auth・app-kappaas-blob・app-kappaas-mail-sender）
 └── repositories/             リポジトリの認証情報（ExternalSecret）
     （それぞれ base/ と overlays/{prod,dev}/）
 
@@ -45,6 +45,10 @@ services/kappaas-auth/        認証サービス kappaas-auth（operations/kappa
 └── overlays/dev/
 
 services/kappaas-blob/        blob サービス kappaas-blob（operations/kappaas-blob.md）
+├── base/
+└── overlays/dev/
+
+services/kappaas-mail-sender/ メール送信サービス kappaas-mail-sender（operations/kappaas-mail-sender.md）
 ├── base/
 └── overlays/dev/
 

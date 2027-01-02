@@ -1,0 +1,35 @@
+# kappaas-mail-sender に接続できる相手を絞る。呼び出し元はクラスタ内のサービスだけで、LAN にもインターネットにも公開しない
+# （HTTPProxy は置かない。docs/operations/kappaas-mail-sender.md「公開方法」）
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kappaas-mail-sender
+  namespace: kappaas-mail-sender
+spec:
+  podSelector:
+    matchLabels:
+      app: kappaas-mail-sender
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        # 利用するアプリ。configmap.yaml の MAIL_CLIENTS と合わせる（足すときは両方に書く）
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: shakyo
+          podSelector:
+            matchLabels:
+              app: shakyo-backend
+      ports:
+        - protocol: TCP
+          port: 8080
+    # 計測（9464 の /metrics）は、monitoring の Prometheus だけが読める
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 9464

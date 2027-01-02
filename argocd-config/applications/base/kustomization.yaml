@@ -5,5 +5,6 @@ resources:
   - app-kakeibon.yaml
   - app-kappaas-auth.yaml
   - app-kappaas-blob.yaml
+  - app-kappaas-mail-sender.yaml
   - app-shakyo.yaml
   - app-weather-forecast.yaml
