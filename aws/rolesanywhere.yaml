@@ -49,6 +49,7 @@ Mappings:
       ShakyoTableArn: arn:aws:dynamodb:ap-northeast-1:391726422976:table/shakyo-dev
       # 権限はバケットのスタック kappaas-blob-s3-dev（kappaas-blob リポジトリの cloudformation/s3.yaml）の管理ポリシー
       KappaasBlobRoleName: KappaasBlobDevRole
+      # 権限は不達の通知のスタック kappaas-mail-sender-ses-dev（kappaas-mail-sender リポジトリの cloudformation/ses-feedback.yaml）の管理ポリシー
       KappaasMailSenderRoleName: KappaasMailSenderDevRole
     prod:
       Name: kappaas-prod
@@ -73,6 +74,7 @@ Mappings:
       ShakyoTableArn: arn:aws:dynamodb:ap-northeast-1:391726422976:table/shakyo-prod
       # 権限はバケットのスタック kappaas-blob-s3-prod（kappaas-blob リポジトリの cloudformation/s3.yaml）の管理ポリシー
       KappaasBlobRoleName: KappaasBlobRole
+      # 権限は不達の通知のスタック kappaas-mail-sender-ses-prod（kappaas-mail-sender リポジトリの cloudformation/ses-feedback.yaml）の管理ポリシー
       KappaasMailSenderRoleName: KappaasMailSenderRole
 
 
@@ -361,19 +363,10 @@ Resources:
                 aws:SourceArn: !GetAtt TrustAnchor.TrustAnchorArn
               StringEquals:
                 aws:PrincipalTag/x509Subject/CN: kappaas-mail-sender
-      Policies:
-        - PolicyName: kappaas-mail-sender
-          PolicyDocument:
-            Version: "2012-10-17"
-            Statement:
-              - Sid: SES
-                Effect: Allow
-                Action: ses:SendEmail
-                # SES の ID は両環境と kakeibon・Cognito で共用（スタック kakeibon-ses-kappa-as）
-                Resource: !Sub arn:aws:ses:ap-northeast-1:${AWS::AccountId}:identity/kappa-as.com
-                Condition:
-                  StringEquals:
-                    ses:FromAddress: noreply@kappa-as.com
+      # 権限（1 つの送信元からの SES の送信、不達の通知のキューの読み取り）は、kappaas-mail-sender リポジトリの
+      # cloudformation/ses-feedback.yaml の管理ポリシー。スタック kappaas-mail-sender-ses-<env> を先に作る
+      ManagedPolicyArns:
+        - !Sub arn:aws:iam::${AWS::AccountId}:policy/kappaas-mail-sender-${Environment}-access
 
   Profile:
     Type: AWS::RolesAnywhere::Profile

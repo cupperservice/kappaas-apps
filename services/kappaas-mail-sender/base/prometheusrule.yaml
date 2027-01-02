@@ -1,0 +1,27 @@
+# 送信が止まったこと・不達に気づけなくなったことを Slack に知らせる（docs/operations/kappaas-mail-sender.md「不達が増えて送信が止まったとき」）
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: kappaas-mail-sender
+  namespace: kappaas-mail-sender
+spec:
+  groups:
+    - name: kappaas-mail-sender
+      rules:
+        - alert: MailServicePaused
+          # 止めた瞬間だけ増える。1 時間で RESOLVED になるが、送信が再開したという意味ではない
+          expr: sum by (service) (increase(kappaas_mail_service_pauses_total[1h])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.service }} のメールの送信を止めた（不達か苦情が上限に達した）"
+            description: 最初の不達から最長 24 時間止まる（1 時間後の RESOLVED は再開の意味ではない）。docs/operations/kappaas-mail-sender.md の「不達が増えて送信が止まったとき」を参照
+        - alert: MailFeedbackNotPolled
+          # 普段は 20 秒ほどごとに読む。どれか 1 つの Pod が読めていれば足りる
+          expr: time() - max(kappaas_mail_feedback_last_poll_timestamp_seconds) > 600
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "kappaas-mail-sender が不達の通知を {{ $value | humanizeDuration }} 読めていない"
+            description: この間は不達が増えても送信を止められない。Pod のログの [feedback] poll failed を見る（SQS の権限・キューの URL・AWS の認証）
