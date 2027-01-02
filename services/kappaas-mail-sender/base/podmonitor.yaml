@@ -1,0 +1,14 @@
+# 送信数（kappaas_mail_messages_total）を Prometheus に集める。見方は docs/operations/kappaas-mail-sender.md「送信数を見る」
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: kappaas-mail-sender
+  namespace: kappaas-mail-sender
+spec:
+  selector:
+    matchLabels:
+      app: kappaas-mail-sender
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s

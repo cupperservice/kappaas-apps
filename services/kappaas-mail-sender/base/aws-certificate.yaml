@@ -1,0 +1,24 @@
+# kappaas-mail-sender のサイドカー（aws_signing_helper）が IAM Roles Anywhere で使うクライアント証明書
+# CN は aws/rolesanywhere.yaml の KappaasMailSenderRole の信頼ポリシー（x509Subject/CN）と合わせる
+# 発行元は各クラスタの k8s-ca（その環境のトラストアンカー）。docs/operations/aws-iam.md
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: kappaas-mail-sender-aws
+  namespace: kappaas-mail-sender
+spec:
+  commonName: kappaas-mail-sender
+  dnsNames:
+    - kappaas-mail-sender
+  secretName: kappaas-mail-sender-aws-cert
+  duration: 720h
+  renewBefore: 72h
+  privateKey:
+    algorithm: RSA
+    size: 2048
+  usages:
+    - digital signature
+    - client auth
+  issuerRef:
+    name: k8s-ca
+    kind: ClusterIssuer

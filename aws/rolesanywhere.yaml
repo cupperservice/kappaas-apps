@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: "2010-09-09"
 # クラスタ用の IAM Roles Anywhere（トラストアンカー・ロール・プロファイル）。Environment で dev / prod を選ぶ。
 # スタックは環境ごとに分ける（kappaas-dev-rolesanywhere / kappaas-prod-rolesanywhere）。手順は docs/setup/06-gitops.md の 4、docs/operations/aws-iam.md。
-# ロールは利用者ごとに分ける（docs/operations/aws-iam.md）。external-secrets コントローラー用・kakeibon-backend 用・kappaas-auth 用・shakyo-backend 用・kappaas-blob 用。
+# ロールは利用者ごとに分ける（docs/operations/aws-iam.md）。external-secrets コントローラー用・kakeibon-backend 用・kappaas-auth 用・shakyo-backend 用・kappaas-blob 用・kappaas-mail-sender 用。
 # Description は CloudFormation で日本語が「?」に化けるので英語で書く
 Description: IAM Roles Anywhere for a kappaas cluster - trust anchor, role and profile
 
@@ -49,6 +49,7 @@ Mappings:
       ShakyoTableArn: arn:aws:dynamodb:ap-northeast-1:391726422976:table/shakyo-dev
       # 権限はバケットのスタック kappaas-blob-s3-dev（kappaas-blob リポジトリの cloudformation/s3.yaml）の管理ポリシー
       KappaasBlobRoleName: KappaasBlobDevRole
+      KappaasMailSenderRoleName: KappaasMailSenderDevRole
     prod:
       Name: kappaas-prod
       ExternalSecretsRoleName: KappaasExternalSecretsRole
@@ -72,6 +73,7 @@ Mappings:
       ShakyoTableArn: arn:aws:dynamodb:ap-northeast-1:391726422976:table/shakyo-prod
       # 権限はバケットのスタック kappaas-blob-s3-prod（kappaas-blob リポジトリの cloudformation/s3.yaml）の管理ポリシー
       KappaasBlobRoleName: KappaasBlobRole
+      KappaasMailSenderRoleName: KappaasMailSenderRole
 
 
 Conditions:
@@ -330,6 +332,49 @@ Resources:
       ManagedPolicyArns:
         - !Sub arn:aws:iam::${AWS::AccountId}:policy/kappaas-blob-${Environment}-bucket-access
 
+  # kappaas-mail-sender のサイドカー（aws_signing_helper）が引き受けるロール
+  KappaasMailSenderRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !FindInMap [EnvironmentMap, !Ref Environment, KappaasMailSenderRoleName]
+      Description: !Sub Assumed by the kappaas-mail-sender sidecar on the ${Environment} cluster via IAM Roles Anywhere
+      MaxSessionDuration: 3600
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Project
+          Value: kappaas
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: rolesanywhere.amazonaws.com
+            Action:
+              - sts:AssumeRole
+              - sts:TagSession
+              - sts:SetSourceIdentity
+            Condition:
+              # この環境のトラストアンカーで検証された、CN=kappaas-mail-sender の証明書だけ
+              # （CN は services/kappaas-mail-sender/base/aws-certificate.yaml の commonName と合わせる）
+              ArnEquals:
+                aws:SourceArn: !GetAtt TrustAnchor.TrustAnchorArn
+              StringEquals:
+                aws:PrincipalTag/x509Subject/CN: kappaas-mail-sender
+      Policies:
+        - PolicyName: kappaas-mail-sender
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: SES
+                Effect: Allow
+                Action: ses:SendEmail
+                # SES の ID は両環境と kakeibon・Cognito で共用（スタック kakeibon-ses-kappa-as）
+                Resource: !Sub arn:aws:ses:ap-northeast-1:${AWS::AccountId}:identity/kappa-as.com
+                Condition:
+                  StringEquals:
+                    ses:FromAddress: noreply@kappa-as.com
+
   Profile:
     Type: AWS::RolesAnywhere::Profile
     Properties:
@@ -341,6 +386,7 @@ Resources:
         - !GetAtt KappaasAuthRole.Arn
         - !GetAtt ShakyoBackendRole.Arn
         - !GetAtt KappaasBlobRole.Arn
+        - !GetAtt KappaasMailSenderRole.Arn
 
 Outputs:
   # charts/external-secrets/<env>/values.yaml の aws.* に書く
@@ -362,3 +408,6 @@ Outputs:
   # services/kappaas-blob/overlays/<env>/patches/aws-config-patch.yaml に書く
   KappaasBlobRoleArn:
     Value: !GetAtt KappaasBlobRole.Arn
+  # services/kappaas-mail-sender/overlays/<env>/patches/aws-config-patch.yaml に書く（名前は決まっているので、先に書いてある）
+  KappaasMailSenderRoleArn:
+    Value: !GetAtt KappaasMailSenderRole.Arn

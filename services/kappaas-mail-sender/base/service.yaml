@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: kappaas-mail-sender
+  namespace: kappaas-mail-sender
+spec:
+  selector:
+    app: kappaas-mail-sender
+  type: ClusterIP
+  ports:
+    - port: 8080
+      targetPort: 8080

@@ -29,11 +29,12 @@ cert-manager の CA（ClusterIssuer k8s-ca、CN k8s-on-prem-ca）＝ IAM Roles A
 | shakyo-backend | `shakyo-backend` | `ShakyoBackendRole` / `ShakyoBackendDevRole` | その環境の DynamoDB テーブル（shakyo リポジトリの `cloudformation/`）。筆跡と画像は kappaas-blob |
 | kappaas-auth | `kappaas-auth` | `KappaasAuthRole` / `KappaasAuthDevRole` | その環境の Cognito User Pool の管理 API（kappaas-auth リポジトリの `cloudformation/cognito.yaml` の管理ポリシー） |
 | kappaas-blob | `kappaas-blob` | `KappaasBlobRole` / `KappaasBlobDevRole` | その環境のバケットの読み書き（kappaas-blob リポジトリの `cloudformation/s3.yaml` の管理ポリシー） |
+| kappaas-mail-sender | `kappaas-mail-sender` | `KappaasMailSenderRole` / `KappaasMailSenderDevRole` | SES の送信（送信元 `noreply@kappa-as.com` だけ） |
 
 - トラストアンカー・ロール・プロファイルは CloudFormation のスタック（[aws/rolesanywhere.yaml](../../aws/rolesanywhere.yaml)、環境ごとに `kappaas-<env>-rolesanywhere`）で作る。作り方は [setup/06-gitops.md](../setup/06-gitops.md) の 4
 - ロールの信頼ポリシーは「その環境のトラストアンカー（`aws:SourceArn`）」かつ「証明書の CN」が条件。同じ CA の別の証明書では引き受けられない
 - サイドカーは Pod の中の `127.0.0.1:9911` で待ち受けるだけなので、資格情報は Pod の外に出ない。ネイティブサイドカー（`initContainers` に `restartPolicy: Always`）なので、サイドカーの startupProbe が通るまで本体が起動しない
-- ARN は環境ごとに `charts/external-secrets/<env>/values.yaml`（`aws.*`）・`services/kakeibon/overlays/<env>/patches/backend/aws-config-patch.yaml`・`services/kappaas-auth/overlays/<env>/patches/aws-config-patch.yaml`・`services/shakyo/overlays/<env>/patches/backend/aws-config-patch.yaml`・`services/kappaas-blob/overlays/<env>/patches/aws-config-patch.yaml`
+- ARN は環境ごとに `charts/external-secrets/<env>/values.yaml`（`aws.*`）・`services/kakeibon/overlays/<env>/patches/backend/aws-config-patch.yaml`・`services/kappaas-auth/overlays/<env>/patches/aws-config-patch.yaml`・`services/shakyo/overlays/<env>/patches/backend/aws-config-patch.yaml`・`services/kappaas-blob/overlays/<env>/patches/aws-config-patch.yaml`・`services/kappaas-mail-sender/overlays/<env>/patches/aws-config-patch.yaml`
 - 証明書は cert-manager が自動で更新し、サイドカーは資格情報を更新するたびに証明書を読み直す
 
 ### 確認
@@ -50,13 +51,14 @@ kubectl --context <env> get secretstore,externalsecret -A          # Ready / Sec
 
 `aws_signing_helper` は AWS の資格情報を扱うため、取得したファイルを SHA256 で確かめ、一致しなければ initContainer（download-helper）を失敗させて Pod を起動しない。イメージ（`alpine`・`amazonlinux`）も、同じタグのまま中身が変わらないようダイジェストで固定している。どれも Dependabot では更新されないので、手で変える。
 
-同じ定義が次の 5 か所にあるので、すべて同じ値にそろえる。
+同じ定義が次の 6 か所にあるので、すべて同じ値にそろえる。
 
 - `charts/external-secrets/values.yaml`（`extraInitContainers`）
 - `services/kakeibon/base/backend/deployment.yaml`
 - `services/kappaas-auth/base/deployment.yaml`
 - `services/shakyo/base/backend/deployment.yaml`
 - `services/kappaas-blob/base/deployment.yaml`
+- `services/kappaas-mail-sender/base/deployment.yaml`
 
 ```bash
 # [Mac] helper の版を上げるとき。ハッシュは https://docs.aws.amazon.com/rolesanywhere/latest/userguide/credential-helper.html の表の値を使い、

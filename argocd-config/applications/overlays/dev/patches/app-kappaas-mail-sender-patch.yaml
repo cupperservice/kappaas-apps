@@ -1,0 +1,10 @@
+# 開発は dev ブランチの services/kappaas-mail-sender/overlays/dev を同期する
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: app-kappaas-mail-sender
+  namespace: argocd
+spec:
+  source:
+    path: services/kappaas-mail-sender/overlays/dev
+    targetRevision: dev

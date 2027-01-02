@@ -1,0 +1,24 @@
+# メール送信サービス kappaas-mail-sender（SES）（マニフェストは services/kappaas-mail-sender）
+# path・targetRevision は overlays/<env>/patches/app-kappaas-mail-sender-patch.yaml で環境ごとに決める
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: app-kappaas-mail-sender
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kappaas-mail-sender
+  project: default
+  source:
+    repoURL: https://github.com/cupperservice/kappaas-apps.git
+    path: services/kappaas-mail-sender/overlays/prod
+    targetRevision: main
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
