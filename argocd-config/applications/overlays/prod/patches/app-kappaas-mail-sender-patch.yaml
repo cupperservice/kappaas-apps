@@ -1,8 +1,10 @@
-# 本番にはまだ入れない（開発で動きを確かめてから）。入れるときは services/kappaas-mail-sender/overlays/prod を作り、
-# 他の app-*-patch.yaml と同じ形（path・targetRevision）に変える（docs/operations/kappaas-mail-sender.md）
-$patch: delete
+# 本番は release ブランチの services/kappaas-mail-sender/overlays/prod を同期する
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: app-kappaas-mail-sender
   namespace: argocd
+spec:
+  source:
+    path: services/kappaas-mail-sender/overlays/prod
+    targetRevision: release

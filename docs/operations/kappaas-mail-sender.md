@@ -1,6 +1,6 @@
 # メール送信サービス kappaas-mail-sender（services/kappaas-mail-sender）
 
-kappaas-mail-sender は、業務アプリのサーバーが Amazon SES でメールを送るための API。送信数の上限と、二重送信の防止をここでまとめて行う。マニフェストは `services/kappaas-mail-sender/` にあり、Argo CD の `app-kappaas-mail-sender` が Namespace `kappaas-mail-sender` に同期する。**今は開発だけに入れている。**
+kappaas-mail-sender は、業務アプリのサーバーが Amazon SES でメールを送るための API。送信数の上限と、二重送信の防止をここでまとめて行う。マニフェストは `services/kappaas-mail-sender/` にあり、Argo CD の `app-kappaas-mail-sender` が Namespace `kappaas-mail-sender` に同期する。開発・本番の両方に入れる。
 アプリのソース・API の仕様（`openapi.yaml`）は kappaas-mail-sender リポジトリ。イメージは GHCR の `ghcr.io/cupperservice/kappaas-mail-sender`（タグは `sha-<コミット>`）。
 
 kappaas-auth の招待・パスワード再設定のメールは、Cognito が SES から直接送るので、ここを通らない。
@@ -19,7 +19,7 @@ services/kappaas-mail-sender/
 │   ├── service.yaml               ClusterIP 8080
 │   ├── networkpolicy.yaml         接続できる相手（利用するアプリと Prometheus だけ）
 │   └── podmonitor.yaml            送信数の収集
-└── overlays/dev/                 ARN と replicas 1
+└── overlays/<env>/               ARN。開発は replicas 1、本番は base の 2
 ```
 
 - SES の ID `kappa-as.com` と送信枠（1 日 50,000 通、1 秒 14 通。2027-01-02 に確認）は、両環境・kakeibon・Cognito で共用。**開発からも本物のメールが届く**
@@ -46,9 +46,23 @@ kubectl --context dev -n kappaas-mail-sender logs deploy/kappaas-mail-sender -c 
 
 3. 下の「送信を確かめる」を行う
 
+## 初めて入れる（本番）
+
+1. `kappaas-prod-rolesanywhere` スタックを更新し、`KappaasMailSenderRole` を作る（[aws-iam.md](aws-iam.md)「スタックを更新する」）。本番の external-secrets・kakeibon・kappaas-auth・shakyo・kappaas-blob も使うスタックなので、変更セットで次の 2 つだけであることを確かめてから実行する
+   - `KappaasMailSenderRole` の追加（Add）
+   - `Profile` の変更（Modify、Replacement が False。ロールの一覧に足すだけ）
+2. dev → main → release の順に PR をマージし、確認する
+
+```bash
+kubectl --context prod -n kappaas-mail-sender get pod,externalsecret,certificate
+kubectl --context prod -n kappaas-mail-sender logs deploy/kappaas-mail-sender -c kappaas-mail-sender   # Server running on ...
+```
+
+3. 下の「送信を確かめる」を `--context prod` で行う
+
 ## 送信を確かめる
 
-Mac からポートをつなぎ、shakyo-backend のトークンを発行して送る。**本物のメールが届く。** shakyo の送信数に数えられる。
+Mac からポートをつなぎ、shakyo-backend のトークンを発行して送る。**本物のメールが届く。** shakyo の送信数に数えられる。本番で行うときは、`--context dev` を 2 か所とも `--context prod` に変える。
 
 ```bash
 # [Mac] 1. 別のターミナルで（終わったら Ctrl+C）
